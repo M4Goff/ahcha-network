@@ -26,6 +26,7 @@ class SQLiteBlockStore:
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS metadata (
                     key TEXT PRIMARY KEY,
@@ -43,6 +44,8 @@ class SQLiteBlockStore:
     def _connection(self):
         connection = sqlite3.connect(self.path, timeout=10)
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA synchronous = FULL")
+        connection.execute("PRAGMA busy_timeout = 10000")
         try:
             with connection:
                 yield connection
@@ -115,6 +118,9 @@ class SQLiteBlockStore:
                 "INSERT INTO metadata(key, value) VALUES(?, ?)",
                 ("difficulty", str(chain.difficulty)),
             )
+            connection.execute(
+                "PRAGMA user_version = 1"
+            )
             connection.executemany(
                 "INSERT INTO blocks(height, block_json) VALUES(?, ?)",
                 [
@@ -172,12 +178,16 @@ class SQLiteBlockStore:
             ).fetchall())
             if metadata.get("schema_version") != str(self.SCHEMA_VERSION):
                 raise ValueError("block store schema version is missing or unsupported")
+            if connection.execute("PRAGMA user_version").fetchone()[0] != self.SCHEMA_VERSION:
+                raise ValueError("SQLite user_version does not match the supported schema")
             rows = connection.execute(
                 "SELECT height, block_json FROM blocks ORDER BY height"
             ).fetchall()
         if not rows:
             raise ValueError("block store contains no chain")
         blocks = []
+        expected_difficulty = int(metadata["difficulty"])
+        previous_hash = None
         for expected_height, (height, raw) in enumerate(rows):
             if height != expected_height:
                 raise ValueError("stored block heights are not contiguous")
@@ -189,5 +199,38 @@ class SQLiteBlockStore:
                 raise ValueError("stored block height does not match its database key")
             if calculate_hash(block.hash_payload()) != block.block_hash:
                 raise ValueError("stored block hash does not match its contents")
+            if block.difficulty != expected_difficulty:
+                raise ValueError("stored block difficulty differs from chain metadata")
+            if previous_hash is not None and block.previous_hash != previous_hash:
+                raise ValueError("stored block does not extend the preceding block")
+            if expected_height == 0 and block.previous_hash != "0" * 64:
+                raise ValueError("stored genesis block has an invalid parent hash")
+            previous_hash = block.block_hash
             blocks.append(block)
         return tuple(blocks)
+
+    def verify_integrity(self) -> bool:
+        """Run SQLite structural checks and validate every stored block record."""
+        with self._connection() as connection:
+            result = connection.execute("PRAGMA integrity_check").fetchone()
+            foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
+        if result is None or result[0] != "ok" or foreign_keys:
+            raise ValueError("SQLite database integrity check failed")
+        self.load_blocks()
+        return True
+
+    def backup_to(self, destination: str | Path) -> None:
+        """Create a consistent SQLite backup using SQLite's online backup API."""
+        destination_path = str(destination)
+        if destination_path == self.path:
+            raise ValueError("backup destination must differ from the source database")
+        if destination_path != ":memory:":
+            Path(destination_path).parent.mkdir(parents=True, exist_ok=True)
+        target = sqlite3.connect(destination_path, timeout=10)
+        try:
+            with self._connection() as source:
+                source.backup(target)
+            target.execute("PRAGMA integrity_check")
+            target.commit()
+        finally:
+            target.close()
