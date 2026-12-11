@@ -4,7 +4,9 @@ from dataclasses import replace
 
 from ahcha_node import Chain, calculate_hash, canonical_json, mine_block
 from mining_rewards import MiningRewardSchedule
-from transactions import CoinbaseTransaction, TxOutput
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from transactions import CoinbaseTransaction, Transaction, TxInput, TxOutput, OutPoint, public_key_hex
 
 
 def coinbase_record(height, amount, owner="a" * 64):
@@ -216,6 +218,93 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
                 [coinbase_record(1, 1)], 2
             )
 
+
+    def test_signed_transaction_and_fee_are_validated_in_block_replay(self):
+        alice = Ed25519PrivateKey.generate()
+        bob = Ed25519PrivateKey.generate()
+        miner = Ed25519PrivateKey.generate()
+        alice_key = public_key_hex(alice)
+        bob_key = public_key_hex(bob)
+        miner_key = public_key_hex(miner)
+        chain = self.make_chain()
+        first_reward = CoinbaseTransaction(
+            1, (TxOutput(alice_key, 100),)
+        )
+        chain.add_demo_block([first_reward.to_record()], 2)
+        payment = Transaction(
+            (TxInput(OutPoint(first_reward.txid, 0)),),
+            (TxOutput(bob_key, 90),),
+        ).sign_input(0, alice)
+        second_reward = CoinbaseTransaction(
+            2, (TxOutput(miner_key, 110),)
+        )
+        chain.add_demo_block(
+            [payment.to_record(), second_reward.to_record()], 3
+        )
+        self.assertTrue(chain.is_valid())
+        state = chain.replay_state()
+        self.assertEqual(state.balance(bob_key), 90)
+        self.assertEqual(state.balance(miner_key), 110)
+        self.assertEqual(state.balance(alice_key), 0)
+
+    def test_coinbase_cannot_claim_unvalidated_or_excess_fees(self):
+        alice = Ed25519PrivateKey.generate()
+        bob = Ed25519PrivateKey.generate()
+        miner = Ed25519PrivateKey.generate()
+        chain = self.make_chain()
+        first_reward = CoinbaseTransaction(
+            1, (TxOutput(public_key_hex(alice), 100),)
+        )
+        chain.add_demo_block([first_reward.to_record()], 2)
+        payment = Transaction(
+            (TxInput(OutPoint(first_reward.txid, 0)),),
+            (TxOutput(public_key_hex(bob), 90),),
+        ).sign_input(0, alice)
+        excessive_reward = CoinbaseTransaction(
+            2, (TxOutput(public_key_hex(miner), 111),)
+        )
+        with self.assertRaises(ValueError):
+            chain.add_demo_block(
+                [payment.to_record(), excessive_reward.to_record()], 3
+            )
+        self.assertEqual(chain.tip.height, 1)
+        self.assertTrue(chain.is_valid())
+
+    def test_invalid_signature_rejects_entire_block_without_state_change(self):
+        alice = Ed25519PrivateKey.generate()
+        bob = Ed25519PrivateKey.generate()
+        attacker = Ed25519PrivateKey.generate()
+        chain = self.make_chain()
+        reward = CoinbaseTransaction(1, (TxOutput(public_key_hex(alice), 100),))
+        chain.add_demo_block([reward.to_record()], 2)
+        payment = Transaction(
+            (TxInput(OutPoint(reward.txid, 0)),),
+            (TxOutput(public_key_hex(bob), 90),),
+        ).sign_input(0, attacker)
+        with self.assertRaises(ValueError):
+            chain.add_demo_block([payment.to_record()], 3)
+        state = chain.replay_state()
+        self.assertEqual(state.balance(public_key_hex(alice)), 100)
+        self.assertEqual(state.balance(public_key_hex(bob)), 0)
+
+    def test_double_spend_inside_block_is_rejected(self):
+        alice = Ed25519PrivateKey.generate()
+        bob = Ed25519PrivateKey.generate()
+        carol = Ed25519PrivateKey.generate()
+        chain = self.make_chain()
+        reward = CoinbaseTransaction(1, (TxOutput(public_key_hex(alice), 100),))
+        chain.add_demo_block([reward.to_record()], 2)
+        first = Transaction(
+            (TxInput(OutPoint(reward.txid, 0)),),
+            (TxOutput(public_key_hex(bob), 90),),
+        ).sign_input(0, alice)
+        second = Transaction(
+            (TxInput(OutPoint(reward.txid, 0)),),
+            (TxOutput(public_key_hex(carol), 80),),
+        ).sign_input(0, alice)
+        with self.assertRaises(ValueError):
+            chain.add_demo_block([first.to_record(), second.to_record()], 3)
+        self.assertEqual(chain.tip.height, 1)
 
 if __name__ == "__main__":
     unittest.main()
