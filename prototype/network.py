@@ -17,7 +17,7 @@ _HEADER = struct.Struct("!I")
 _CAPABILITIES = frozenset({"headers", "blocks", "block_relay"})
 _MESSAGE_TYPES = frozenset({
     "hello", "get_peers", "peers", "ping", "pong",
-    "get_headers", "headers", "get_blocks", "blocks", "new_block",
+    "get_headers", "headers", "get_blocks", "blocks", "new_block", "block_ack",
 })
 
 
@@ -300,5 +300,13 @@ def _validate_payload(message_type: str, payload: dict[str, Any]) -> None:
         if set(payload) != {"block"}:
             raise ValueError("new_block payload must contain exactly one block")
         _validate_block_record(payload["block"])
+        return
+    if message_type == "block_ack":
+        if set(payload) != {"block_hash", "status"}:
+            raise ValueError("block_ack payload has unexpected or missing fields")
+        if not _is_hash(payload["block_hash"]):
+            raise ValueError("block_ack block_hash must be a valid hash")
+        if payload["status"] not in ("accepted", "duplicate"):
+            raise ValueError("block_ack status must be accepted or duplicate")
         return
     raise ValueError("unsupported peer message type")
