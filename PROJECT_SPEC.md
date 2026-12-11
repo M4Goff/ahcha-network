@@ -125,3 +125,20 @@ This is an initial transport integration, not a production P2P stack. Applicatio
 This is linear-chain prototype synchronization, not production consensus networking. There is no fork choice or reorganization, competing-branch storage, transaction relay, peer discovery, concurrent session manager, or robust request lifecycle. Header responses currently contain full block records. CI execution must be confirmed separately; code presence alone is not a passing test result.
 
 The application protocol now also includes an explicit `block_ack` response carrying the accepted block hash and either `accepted` or `duplicate` status. The locator responder honors the peer's locator order when selecting the common block. These additions remain prototype behavior and do not constitute fork choice or reorganization support.
+
+
+### Current P2P development status (supersedes earlier prototype-stage notes)
+
+The repository now contains the following additional prototype components:
+
+- `prototype/chain_manager.py`: bounded storage for competing valid branches, full branch replay from configured genesis, cumulative-work fork choice under the current fixed-difficulty experiment, deterministic equal-work tie-break, and a local reorganization safety limit.
+- `prototype/protocol_session.py`: locator-based automatic synchronization over encrypted sessions. The current wire format still sends complete block records in the `headers` response.
+- `prototype/transaction_pool.py`: bounded in-memory UTXO mempool with signature/UTXO validation, pending-conflict detection, block-template selection, and chain-change reconciliation.
+- `prototype/network.py`: bounded transaction relay and retrieval message schemas.
+- `prototype/peer_session_manager.py`: bounded concurrent authenticated peer sessions with per-peer request-serving workers and orderly shutdown.
+
+The current provisional fork-choice calculation is only suitable for the existing prototype's fixed leading-zero difficulty: each non-genesis block contributes `16 ** difficulty` work units. Equal work is resolved by lexicographically larger tip hash. This is not a final consensus rule. Dynamic difficulty, timestamp policy, block validity edge cases, network upgrades, and the monetary issuance schedule still need a formally reviewed protocol specification before any public testnet.
+
+The peer manager currently serves inbound requests over multiple authenticated sessions. Autonomous peer discovery, reconnection/backoff, outbound request multiplexing, periodic heartbeat scheduling, peer scoring, comprehensive rate limiting, and multi-hop transaction gossip are still missing. The transaction pool is volatile and experimental, not durable storage or a finalized fee market.
+
+CI recently ran the new synchronization and fork-choice tests successfully but reported one error in the transaction-pool test due to an incorrect test import. That import has been corrected in a subsequent commit; the corrected revision's CI run must be checked before claiming the full suite passes. Load testing, fuzzing, independent interoperability testing, and independent security review have not yet been completed. Public-network deployment and real-value use remain prohibited.
