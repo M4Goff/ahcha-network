@@ -81,11 +81,20 @@ class TransactionPool:
             selected.append(record)
         return selected
 
-    def reconcile(self, chain: Chain) -> list[str]:
+    def reconcile(
+        self,
+        chain: Chain,
+        *,
+        reintroduced_records: list[dict[str, Any]] | None = None,
+    ) -> list[str]:
         with self._lock:
-            return self._reconcile_unlocked(chain)
+            return self._reconcile_unlocked(chain, reintroduced_records)
 
-    def _reconcile_unlocked(self, chain: Chain) -> list[str]:
+    def _reconcile_unlocked(
+        self,
+        chain: Chain,
+        reintroduced_records: list[dict[str, Any]] | None = None,
+    ) -> list[str]:
         """Drop confirmed, conflicting, or otherwise invalid pending transactions."""
         if not chain.is_valid():
             raise ValueError("cannot reconcile against an invalid chain")
@@ -98,7 +107,11 @@ class TransactionPool:
         ledger = chain.replay_state() if chain.reward_schedule is not None else None
         retained: dict[str, dict[str, Any]] = {}
         removed = []
-        for txid, record in self._records.items():
+        candidates = dict(self._records)
+        for record in reintroduced_records or []:
+            transaction = transaction_from_record(record)
+            candidates.setdefault(transaction.txid, record)
+        for txid, record in candidates.items():
             if txid in confirmed or ledger is None:
                 removed.append(txid)
                 continue
