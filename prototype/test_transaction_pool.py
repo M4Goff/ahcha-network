@@ -66,6 +66,30 @@ class TransactionPoolTests(unittest.TestCase):
                 (TxOutput(public_key_hex(self.bob), 90),),
             ).sign_input(0, self.carol).to_record())
 
+    def test_reconcile_requeues_transaction_from_disconnected_block(self):
+        record = self.payment(self.bob)
+        self.pool.add_record(self.chain, record)
+        reward = CoinbaseTransaction(
+            2, (TxOutput(public_key_hex(self.carol), 110),)
+        )
+        self.chain.add_demo_block([record, reward.to_record()], 3)
+        self.pool.reconcile(self.chain)
+        self.assertEqual(len(self.pool), 0)
+
+        alternate = Chain(
+            difficulty=0,
+            max_supply_units=1000,
+            reward_schedule=MiningRewardSchedule(100, 10, 1000),
+        )
+        alternate.blocks = list(self.chain.blocks[:2])
+        alternate.add_demo_block([{"type": "alternate-branch"}], 3)
+        removed = self.pool.reconcile(
+            alternate, reintroduced_records=[record]
+        )
+        self.assertEqual(removed, [])
+        self.assertIn(record["txid"], self.pool.txids)
+        self.assertEqual(len(self.pool), 1)
+
     def test_reconcile_removes_confirmed_transaction(self):
         record = self.payment(self.bob)
         self.pool.add_record(self.chain, record)
