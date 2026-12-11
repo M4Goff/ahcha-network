@@ -19,7 +19,7 @@ class RetargetExperimentTests(unittest.TestCase):
         for vector in self.vectors["vectors"]:
             with self.subTest(vector=vector["name"]):
                 history = simulate_explicit_intervals(
-                    base_target=int(vector["base_target_hex"], 16),
+                    base_target=int(self.vectors["parameters"]["base_target_hex"], 16),
                     intervals=vector["intervals_seconds"],
                     window=vector["window"],
                     min_elapsed_factor=vector["min_elapsed_factor"],
