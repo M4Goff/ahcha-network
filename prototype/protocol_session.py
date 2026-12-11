@@ -101,6 +101,9 @@ class SecureProtocolSession:
         """Handle one supported request and return the response envelope."""
         request = self.receive()
         kind = request["message_type"]
+        from chain_manager import ChainManager
+        manager = chain if isinstance(chain, ChainManager) else None
+        active_chain = manager.active_chain if manager is not None else chain
         request_id = request["request_id"]
         payload = request["payload"]
 
@@ -108,7 +111,7 @@ class SecureProtocolSession:
             response = make_message("pong", request_id, {"nonce": payload["nonce"]})
         elif kind == "get_headers":
             locator = payload["locator"]
-            indexes = {block.block_hash: index for index, block in enumerate(chain.blocks)}
+            indexes = {block.block_hash: index for index, block in enumerate(active_chain.blocks)}
             common_index = next(
                 (indexes[item] for item in locator if item in indexes),
                 None,
@@ -118,23 +121,27 @@ class SecureProtocolSession:
             else:
                 headers = [
                     block_to_record(block)
-                    for block in chain.blocks[common_index + 1:
+                    for block in active_chain.blocks[common_index + 1:
                                               common_index + 1 + payload["limit"]]
                 ]
             response = make_message("headers", request_id, {"headers": headers})
         elif kind == "get_blocks":
             requested = set(payload["block_hashes"])
             blocks = [
-                block_to_record(block) for block in chain.blocks
+                block_to_record(block) for block in active_chain.blocks
                 if block.block_hash in requested
             ]
             response = make_message("blocks", request_id, {"blocks": blocks})
         elif kind == "new_block":
-            appended = append_validated_block(chain, payload["block"])
+            if manager is not None:
+                update = manager.add_block(block_from_record(payload["block"]))
+                status = "accepted" if update.accepted else "duplicate"
+            else:
+                appended = append_validated_block(chain, payload["block"])
+                status = "accepted" if appended else "duplicate"
             response = make_message(
                 "block_ack", request_id,
-                {"block_hash": payload["block"]["block_hash"],
-                 "status": "accepted" if appended else "duplicate"},
+                {"block_hash": payload["block"]["block_hash"], "status": status},
             )
         else:
             raise ValueError(f"message type is not a supported request: {kind}")
