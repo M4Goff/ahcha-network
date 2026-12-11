@@ -2,6 +2,7 @@ import threading
 import unittest
 
 from ahcha_node import Chain
+from chain_manager import ChainManager
 from peer_auth import generate_identity
 from protocol_session import (
     SecureProtocolSession,
@@ -117,6 +118,26 @@ class SecureProtocolSessionTests(unittest.TestCase):
             received = client.receive()
             self.assertEqual(received["request_id"], request_id)
             self.assertEqual(received["payload"]["block_hash"], record["block_hash"])
+        finally:
+            client.close()
+            server.close()
+            listener.close()
+
+    def test_block_announcement_is_stored_by_chain_manager(self):
+        manager = ChainManager(self.alice_chain)
+        listener, client_connection, server_connection = self._connect()
+        client = SecureProtocolSession(client_connection)
+        server = SecureProtocolSession(server_connection)
+        try:
+            record = block_to_record(self.bob_chain.blocks[1])
+            request_id = client.request_id()
+            client.send("new_block", request_id, {"block": record})
+            response = server.handle_once(manager)
+            self.assertEqual(response["payload"]["status"], "accepted")
+            self.assertEqual(manager.chain.tip.block_hash, record["block_hash"])
+            client.send("new_block", client.request_id(), {"block": record})
+            duplicate = server.handle_once(manager)
+            self.assertEqual(duplicate["payload"]["status"], "duplicate")
         finally:
             client.close()
             server.close()
