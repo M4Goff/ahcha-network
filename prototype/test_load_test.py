@@ -15,8 +15,8 @@ class LocalLoadTestHarnessTests(unittest.TestCase):
                 run_benchmark(peers=peers, messages_per_peer=messages)
 
     def test_loopback_encrypted_concurrency_smoke(self):
-        result = run_benchmark(peers=2, messages_per_peer=3)
-        self.assertEqual(result["completed_messages"], 6)
+        result = run_benchmark(peers=4, messages_per_peer=25)
+        self.assertEqual(result["completed_messages"], 100)
         self.assertEqual(result["failed_messages"], 0)
         self.assertEqual(result["errors"], [])
         self.assertGreater(result["messages_per_second"], 0)
