@@ -29,6 +29,19 @@ Every message has exactly these fields:
 
 The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`, `get_headers`, `headers`, `get_blocks`, `blocks`, and `new_block`.
 
+## Initial hello payload
+
+The first handshake payload is an object with exactly four fields:
+
+| Field | Type | Rule |
+|---|---|---|
+| `network_id` | string | 1–64 lowercase ASCII letters, digits, or hyphens; selected by the network specification |
+| `genesis_hash` | string | 64 lowercase hexadecimal characters |
+| `software_version` | string | 1–32 printable ASCII characters |
+| `capabilities` | array | Unique subset of `headers`, `blocks`, and `block_relay` |
+
+A node must compare the received network identifier and genesis hash with its own configured values before treating a peer as compatible. The code does not choose a mainnet or testnet identifier. These fields identify a claimed network; they do not cryptographically authenticate the remote operator or prevent an active attacker from impersonating a peer.
+
 ## Intended message roles
 
 - `hello`: exchange protocol/network compatibility metadata.
@@ -38,7 +51,7 @@ The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`,
 - `get_blocks` / `blocks`: request and return bounded block data by known identifiers.
 - `new_block`: announce a candidate block; receivers must independently validate it.
 
-The payload schemas, network identity, maximum batch counts, peer scoring, authentication, and rate limits must be specified before a socket server is exposed to untrusted peers. A received block announcement is never trusted merely because its frame is valid.
+Payload schemas beyond the initial hello, maximum batch counts, peer scoring, authentication, and rate limits must be specified before a socket server is exposed to untrusted peers. A received block announcement is never trusted merely because its frame is valid.
 
 ## Security requirements before public networking
 
@@ -51,4 +64,4 @@ The payload schemas, network identity, maximum batch counts, peer scoring, authe
 
 ## Implementation status
 
-`prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, and socket-like send/receive helpers. It is deliberately transport-light and is not yet a running peer-to-peer node.
+`prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, socket-like send/receive helpers, and strict validation of the initial hello identity fields. It is deliberately transport-light and is not yet a running peer-to-peer node.
