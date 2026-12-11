@@ -160,12 +160,13 @@ def mine_block(
     start_nonce: int = 0,
 ) -> Block:
     """Find a nonce for a demo block. Difficulty counts leading hex zeroes."""
-    if not 0 <= difficulty <= 6:
-        raise ValueError("Prototype difficulty must be between 0 and 6")
-    if height < 0:
-        raise ValueError("Block height cannot be negative")
-    if not previous_hash:
-        raise ValueError("Previous hash is required")
+    if not isinstance(difficulty, int) or isinstance(difficulty, bool) or not 0 <= difficulty <= 6:
+        raise ValueError("Prototype difficulty must be an integer between 0 and 6")
+    if not isinstance(height, int) or isinstance(height, bool) or height < 0:
+        raise ValueError("Block height must be a non-negative integer")
+    if (not isinstance(previous_hash, str) or len(previous_hash) != 64
+            or any(char not in "0123456789abcdef" for char in previous_hash)):
+        raise ValueError("Previous hash must be a lowercase 32-byte hash")
     stamp = int(time.time()) if timestamp is None else timestamp
     if not isinstance(stamp, int) or isinstance(stamp, bool) or stamp < 0:
         raise ValueError("timestamp must be a non-negative integer")
@@ -200,8 +201,8 @@ class Chain:
         max_supply_units: int | None = None,
         reward_schedule: MiningRewardSchedule | None = None,
     ) -> None:
-        if not 0 <= difficulty <= 6:
-            raise ValueError("Prototype difficulty must be between 0 and 6")
+        if not isinstance(difficulty, int) or isinstance(difficulty, bool) or not 0 <= difficulty <= 6:
+            raise ValueError("Prototype difficulty must be an integer between 0 and 6")
         if max_supply_units is not None and (
             not isinstance(max_supply_units, int)
             or isinstance(max_supply_units, bool)
