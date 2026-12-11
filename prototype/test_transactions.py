@@ -68,6 +68,39 @@ class TransactionTests(unittest.TestCase):
             ledger.apply(tx.sign_input(0, self.carol))
         self.assertEqual(ledger.balance(public_key_hex(self.alice)), 100)
 
+    def test_multi_input_payment_requires_each_owner_signature(self):
+        alice_out = OutPoint("b" * 64, 0)
+        bob_out = OutPoint("c" * 64, 0)
+        ledger = UTXOLedger({
+            alice_out: TxOutput(public_key_hex(self.alice), 100),
+            bob_out: TxOutput(public_key_hex(self.bob), 100),
+        })
+        tx = Transaction(
+            (TxInput(alice_out), TxInput(bob_out)),
+            (TxOutput(public_key_hex(self.carol), 150), TxOutput(public_key_hex(self.alice), 40)),
+        )
+        signed = tx.sign_input(0, self.alice).sign_input(1, self.bob)
+        self.assertEqual(ledger.apply(signed), 10)
+        self.assertEqual(ledger.balance(public_key_hex(self.carol)), 150)
+        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 40)
+
+    def test_invalid_signature_in_multi_input_payment_is_atomic(self):
+        alice_out = OutPoint("d" * 64, 0)
+        bob_out = OutPoint("e" * 64, 0)
+        initial = {
+            alice_out: TxOutput(public_key_hex(self.alice), 100),
+            bob_out: TxOutput(public_key_hex(self.bob), 100),
+        }
+        ledger = UTXOLedger(initial)
+        tx = Transaction(
+            (TxInput(alice_out), TxInput(bob_out)),
+            (TxOutput(public_key_hex(self.carol), 150),),
+        )
+        signed = tx.sign_input(0, self.alice).sign_input(1, self.carol)
+        with self.assertRaises(ValueError):
+            ledger.apply(signed)
+        self.assertEqual(ledger.utxos, initial)
+
     def test_modified_output_invalidates_signature(self):
         ledger = UTXOLedger(self.initial)
         tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),)).sign_input(0, self.alice)
