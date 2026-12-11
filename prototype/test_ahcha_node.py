@@ -226,7 +226,11 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
         alice_key = public_key_hex(alice)
         bob_key = public_key_hex(bob)
         miner_key = public_key_hex(miner)
-        chain = self.make_chain()
+        chain = Chain(
+            difficulty=1,
+            max_supply_units=300,
+            reward_schedule=MiningRewardSchedule(100, 2, 200),
+        )
         first_reward = CoinbaseTransaction(
             1, (TxOutput(alice_key, 100),)
         )
