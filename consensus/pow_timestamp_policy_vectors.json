@@ -1,0 +1,59 @@
+{
+  "format": "ahcha-pow-timestamp-policy-comparison-v1-draft",
+  "status": "analysis-only; no rule is activated",
+  "base_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "retarget_interval": 10,
+  "target_timespan_seconds": 600,
+  "timestamp_advance_scenarios": [
+    {
+      "name": "mtp_endpoint_nominal_60_seconds",
+      "timestamp_advance_per_block": 60,
+      "policy": "MTP(parent)-MTP(anchor), with existing raw first retarget bootstrap",
+      "target_at_height_11": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "target_at_height_21": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "target_at_height_31": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "mtp_endpoint_smooth_drift_120_seconds",
+      "timestamp_advance_per_block": 120,
+      "policy": "MTP(parent)-MTP(anchor), with existing raw first retarget bootstrap",
+      "target_at_height_11": "01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+      "target_at_height_21": "03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc",
+      "target_at_height_31": "07fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff8"
+    },
+    {
+      "name": "mtp_endpoint_large_drift_2400_seconds",
+      "timestamp_advance_per_block": 2400,
+      "policy": "MTP(parent)-MTP(anchor), with existing raw first retarget bootstrap",
+      "target_at_height_11": "03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc",
+      "target_at_height_21": "0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0",
+      "target_at_height_31": "3fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc0"
+    }
+  ],
+  "mtp_relative_cap_scenario": {
+    "name": "cap_120_seconds_under_2400_second_proposed_steps",
+    "proposed_advance_per_block": 2400,
+    "max_forward_from_mtp": 120,
+    "target_at_height_11": "00cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "target_at_height_21": "0051eb851eb851eb851eb851eb851eb851eb851eb851eb851eb851eb851eb851",
+    "timestamp_at_heights": {
+      "1": 120,
+      "2": 240,
+      "3": 240,
+      "10": 480,
+      "11": 480,
+      "20": 720,
+      "21": 720
+    },
+    "honest_gap_rejection_example": {
+      "previous_timestamps": [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600],
+      "candidate_timestamp": 3600,
+      "reason": "candidate exceeds MTP + 120 seconds despite representing a plausible long period without a block"
+    }
+  },
+  "interpretation": [
+    "MTP endpoint retargeting does not stop smooth timestamp drift: the 120-second step doubles the target at each retarget after bootstrap.",
+    "A strict MTP-relative forward cap bounds timestamp movement but can reject an honest block after a long gap.",
+    "These deterministic vectors are policy-analysis fixtures, not proof of an exploit on a mined network and not activated consensus rules."
+  ]
+}
