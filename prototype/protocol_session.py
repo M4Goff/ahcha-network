@@ -105,6 +105,7 @@ def synchronize_from_peer(
         raise ValueError("max_batches must be between 1 and 100")
 
     old_tip = manager.active_chain.tip.block_hash
+    reintroduced_transactions = []
     accepted = 0
     for _ in range(max_batches):
         request_id = session.request_id()
@@ -118,15 +119,26 @@ def synchronize_from_peer(
         records = response["payload"]["headers"]
         if not records:
             if transaction_pool is not None and manager.active_chain.tip.block_hash != old_tip:
-                transaction_pool.reconcile(manager.active_chain)
+                transaction_pool.reconcile(
+                    manager.active_chain,
+                    reintroduced_records=reintroduced_transactions,
+                )
             return accepted
         for record in records:
             update = manager.add_block(block_from_record(record))
             if update.accepted:
                 accepted += 1
+            for detached in update.disconnected_blocks:
+                reintroduced_transactions.extend(
+                    item for item in detached.data
+                    if item.get("type") == "transaction"
+                )
         if len(records) < batch_size:
             if transaction_pool is not None and manager.active_chain.tip.block_hash != old_tip:
-                transaction_pool.reconcile(manager.active_chain)
+                transaction_pool.reconcile(
+                    manager.active_chain,
+                    reintroduced_records=reintroduced_transactions,
+                )
             return accepted
     raise ValueError("synchronization exceeded the configured batch limit")
 
@@ -194,7 +206,14 @@ class SecureProtocolSession:
                 update = manager.add_block(block_from_record(payload["block"]))
                 status = "accepted" if update.accepted else "duplicate"
                 if update.active_chain_changed and transaction_pool is not None:
-                    transaction_pool.reconcile(manager.active_chain)
+                    detached_transactions = [
+                        item for block in update.disconnected_blocks
+                        for item in block.data if item.get("type") == "transaction"
+                    ]
+                    transaction_pool.reconcile(
+                        manager.active_chain,
+                        reintroduced_records=detached_transactions,
+                    )
                 if update.accepted and on_block is not None:
                     on_block(payload["block"])
             else:
