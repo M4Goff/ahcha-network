@@ -6,7 +6,6 @@ implement fork choice or automatic chain reorganization.
 """
 from __future__ import annotations
 
-import io
 import secrets
 import struct
 from typing import Any
