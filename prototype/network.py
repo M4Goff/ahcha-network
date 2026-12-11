@@ -5,7 +5,9 @@ authenticate peers, or establish consensus rules.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
+import re
 import struct
 from typing import Any
 
@@ -54,6 +56,7 @@ def _validate_message(message: Any) -> dict[str, Any]:
         raise ValueError("request_id contains invalid characters")
     if not isinstance(message["payload"], dict):
         raise ValueError("peer message payload must be an object")
+    _validate_payload(message_type, message["payload"])
     return message
 
 
@@ -180,3 +183,122 @@ def validate_hello_payload(
         raise ValueError("peer has a different genesis block")
 
     return payload
+
+
+
+def _is_hash(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdef" for char in value)
+    )
+
+
+def _validate_endpoint(endpoint: Any) -> None:
+    if not isinstance(endpoint, dict) or set(endpoint) != {"host", "port"}:
+        raise ValueError("peer endpoint must contain exactly host and port")
+    host = endpoint["host"]
+    port = endpoint["port"]
+    if not isinstance(host, str) or not 1 <= len(host) <= 253 or not host.isascii():
+        raise ValueError("peer host must be a non-empty ASCII IP address or DNS name")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        labels = host.rstrip(".").split(".")
+        if (not labels or any(
+            not label or len(label) > 63
+            or re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", label) is None
+            for label in labels
+        )):
+            raise ValueError("peer host is not a valid IP address or DNS name")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ValueError("peer port must be an integer from 1 to 65535")
+
+
+def _validate_block_record(record: Any) -> None:
+    fields = {
+        "height", "timestamp", "previous_hash", "data",
+        "nonce", "difficulty", "block_hash",
+    }
+    if not isinstance(record, dict) or set(record) != fields:
+        raise ValueError("block record has unexpected or missing fields")
+    for name in ("height", "timestamp", "nonce", "difficulty"):
+        value = record[name]
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError("block numeric fields must be non-negative integers")
+    if record["difficulty"] > 6:
+        raise ValueError("block difficulty exceeds the current prototype limit")
+    if not _is_hash(record["previous_hash"]) or not _is_hash(record["block_hash"]):
+        raise ValueError("block hashes must be 64 lowercase hexadecimal characters")
+    if (not isinstance(record["data"], list)
+            or any(not isinstance(item, dict) for item in record["data"])):
+        raise ValueError("block data must be a list of objects")
+
+
+def _validate_payload(message_type: str, payload: dict[str, Any]) -> None:
+    """Apply strict per-message payload schemas before a message is accepted."""
+    if message_type == "hello":
+        validate_hello_payload(payload)
+        return
+    if message_type in ("ping", "pong"):
+        if set(payload) != {"nonce"}:
+            raise ValueError("ping/pong payload must contain exactly nonce")
+        nonce = payload["nonce"]
+        if (not isinstance(nonce, str) or not 1 <= len(nonce) <= 64
+                or not nonce.isascii()
+                or any(not (char.isalnum() or char in "-_") for char in nonce)):
+            raise ValueError("ping/pong nonce must be 1-64 ASCII identifier characters")
+        return
+    if message_type == "get_peers":
+        if payload:
+            raise ValueError("get_peers payload must be empty")
+        return
+    if message_type == "peers":
+        if set(payload) != {"peers"} or not isinstance(payload["peers"], list):
+            raise ValueError("peers payload must contain a peers list")
+        if len(payload["peers"]) > 32:
+            raise ValueError("peers response exceeds the 32-peer limit")
+        for endpoint in payload["peers"]:
+            _validate_endpoint(endpoint)
+        return
+    if message_type == "get_headers":
+        if set(payload) != {"locator", "limit"}:
+            raise ValueError("get_headers payload has unexpected or missing fields")
+        locator = payload["locator"]
+        limit = payload["limit"]
+        if (not isinstance(locator, list) or not 1 <= len(locator) <= 32
+                or any(not _is_hash(item) for item in locator)):
+            raise ValueError("header locator must contain 1-32 block hashes")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
+            raise ValueError("header limit must be an integer from 1 to 200")
+        return
+    if message_type == "headers":
+        if set(payload) != {"headers"} or not isinstance(payload["headers"], list):
+            raise ValueError("headers payload must contain a headers list")
+        if len(payload["headers"]) > 200:
+            raise ValueError("headers response exceeds the 200-header limit")
+        for header in payload["headers"]:
+            _validate_block_record(header)
+        return
+    if message_type == "get_blocks":
+        hashes = payload.get("block_hashes")
+        if set(payload) != {"block_hashes"} or not isinstance(hashes, list):
+            raise ValueError("get_blocks payload must contain block_hashes")
+        if not 1 <= len(hashes) <= 16 or any(not _is_hash(item) for item in hashes):
+            raise ValueError("block request must contain 1-16 valid hashes")
+        return
+    if message_type == "blocks":
+        blocks = payload.get("blocks")
+        if set(payload) != {"blocks"} or not isinstance(blocks, list):
+            raise ValueError("blocks payload must contain a blocks list")
+        if len(blocks) > 16:
+            raise ValueError("blocks response exceeds the 16-block limit")
+        for block in blocks:
+            _validate_block_record(block)
+        return
+    if message_type == "new_block":
+        if set(payload) != {"block"}:
+            raise ValueError("new_block payload must contain exactly one block")
+        _validate_block_record(payload["block"])
+        return
+    raise ValueError("unsupported peer message type")
