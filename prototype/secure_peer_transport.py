@@ -30,6 +30,15 @@ _RECORD_OVERHEAD = 8 + 16
 _LENGTH = struct.Struct("!I")
 
 
+def _normalize_pins(public_keys: Iterable[str]) -> frozenset[str]:
+    pins = frozenset(public_keys)
+    if not pins:
+        raise ValueError("trusted peer pin set must not be empty")
+    for public_key in pins:
+        PeerIdentity(public_key)
+    return pins
+
+
 def _local_public_hex(private_key: Ed25519PrivateKey) -> str:
     return private_key.public_key().public_bytes(
         encoding=serialization.Encoding.Raw,
@@ -150,9 +159,7 @@ def _handshake(
     is_initiator: bool,
 ) -> SecurePeerConnection:
     local_identity = PeerIdentity(_local_public_hex(identity_private_key))
-    trusted = set(trusted_peer_public_keys)
-    if local_identity.public_key not in trusted and not trusted:
-        raise ValueError("trusted peer pin set must not be empty")
+    trusted = _normalize_pins(trusted_peer_public_keys)
     local_ephemeral_private, local_ephemeral = generate_ephemeral_keypair()
     local_nonce = new_session_nonce()
     local_hello = {
@@ -271,9 +278,7 @@ class SecurePeerListener:
         self.network_id = network_id
         self.genesis_hash = genesis_hash
         self.identity_private_key = identity_private_key
-        self.trusted_peer_public_keys = tuple(trusted_peer_public_keys)
-        if not self.trusted_peer_public_keys:
-            raise ValueError("trusted peer pin set must not be empty")
+        self.trusted_peer_public_keys = _normalize_pins(trusted_peer_public_keys)
         self.host, self.port = host, port
         self.timeout, self.backlog = float(timeout), backlog
         self._listener: socket.socket | None = None
