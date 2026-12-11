@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import socket
 import struct
+import threading
 from typing import Any, Iterable
 
 from cryptography.hazmat.primitives import serialization
