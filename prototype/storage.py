@@ -39,6 +39,15 @@ class SQLiteBlockStore:
                     block_json TEXT NOT NULL
                 )
             """)
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            stored_schema = connection.execute(
+                "SELECT value FROM metadata WHERE key='schema_version'"
+            ).fetchone()
+            if version == 0 and stored_schema == (str(self.SCHEMA_VERSION),):
+                # Upgrade stores created before SQLite user_version was recorded.
+                connection.execute(f"PRAGMA user_version = {self.SCHEMA_VERSION}")
+            elif version not in (0, self.SCHEMA_VERSION):
+                raise ValueError("unsupported SQLite user_version")
 
     @contextmanager
     def _connection(self):
