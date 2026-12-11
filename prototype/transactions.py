@@ -52,6 +52,42 @@ class TxOutput:
             raise ValueError("amount must be a positive integer number of atomic units")
 
 
+
+@dataclass(frozen=True)
+class CoinbaseTransaction:
+    """Unsigned block-subsidy transaction paying one or more public keys."""
+    height: int
+    outputs: tuple[TxOutput, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.height, int) or isinstance(self.height, bool) or self.height < 1:
+            raise ValueError("coinbase height must be a positive integer")
+        if not self.outputs or not all(isinstance(o, TxOutput) for o in self.outputs):
+            raise ValueError("coinbase requires one or more TxOutput values")
+
+    def payload(self) -> dict:
+        return {
+            "type": "coinbase",
+            "height": self.height,
+            "outputs": [
+                {"owner_public_key": o.owner_public_key, "amount": o.amount}
+                for o in self.outputs
+            ],
+        }
+
+    @property
+    def txid(self) -> str:
+        return hashlib.sha256(canonical_json(self.payload())).hexdigest()
+
+    def to_record(self) -> dict:
+        return {**self.payload(), "txid": self.txid}
+
+
+def _non_negative_integer(value: int, name: str) -> None:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer")
+
+
 @dataclass(frozen=True)
 class Transaction:
     inputs: tuple[TxInput, ...]
@@ -124,6 +160,33 @@ class UTXOLedger:
         for index, output in enumerate(transaction.outputs):
             self.utxos[OutPoint(transaction.txid, index)] = output
         return fee
+
+    def apply_coinbase(
+        self,
+        transaction: CoinbaseTransaction,
+        subsidy_limit: int,
+        available_fees: int = 0,
+    ) -> tuple[int, int]:
+        """Add outputs atomically; return (new subsidy, existing fees claimed).
+
+        Ordinary transactions must be applied first. The caller supplies their
+        independently validated fee total; fees are transfers of existing value.
+        """
+        if not isinstance(transaction, CoinbaseTransaction):
+            raise ValueError("transaction must be a CoinbaseTransaction")
+        _non_negative_integer(subsidy_limit, "subsidy_limit")
+        _non_negative_integer(available_fees, "available_fees")
+        output_total = sum(output.amount for output in transaction.outputs)
+        if output_total > subsidy_limit + available_fees:
+            raise ValueError("coinbase outputs exceed subsidy plus validated fees")
+        points = [OutPoint(transaction.txid, i) for i in range(len(transaction.outputs))]
+        if any(point in self.utxos for point in points):
+            raise ValueError("coinbase transaction output already exists")
+        fees_claimed = min(output_total, available_fees)
+        subsidy_created = output_total - fees_claimed
+        for point, output in zip(points, transaction.outputs):
+            self.utxos[point] = output
+        return subsidy_created, fees_claimed
 
     def balance(self, owner_public_key: str) -> int:
         return sum(output.amount for output in self.utxos.values()
