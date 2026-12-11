@@ -1,0 +1,54 @@
+# AHCHA peer protocol — working draft
+
+**Version:** 0.1  
+**Status:** transport framing prototype; not a finalized network or consensus specification.
+
+## Scope
+
+The first network milestone defines a bounded message envelope and a small vocabulary for future peer communication. It does not yet implement TCP listeners, peer discovery, peer authentication, block/header synchronization, fork choice, encryption, or denial-of-service protection.
+
+## Wire framing
+
+Each message is transmitted as:
+
+1. A four-byte unsigned big-endian body length.
+2. Exactly that many UTF-8 JSON bytes.
+
+The current prototype rejects empty frames and frames larger than 1 MiB before reading the body. JSON objects with duplicate keys, invalid UTF-8, non-finite numeric constants, or malformed envelopes are rejected. The sender uses canonical JSON serialization.
+
+## Envelope
+
+Every message has exactly these fields:
+
+| Field | Type | Rule |
+|---|---|---|
+| `protocol_version` | integer | Must equal 1 |
+| `message_type` | string | Must be in the supported message vocabulary |
+| `request_id` | string | 1–64 ASCII letters, digits, underscore, or hyphen |
+| `payload` | object | Message-specific JSON object |
+
+The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`, `get_headers`, `headers`, `get_blocks`, `blocks`, and `new_block`.
+
+## Intended message roles
+
+- `hello`: exchange protocol/network compatibility metadata.
+- `get_peers` / `peers`: request and return candidate peer endpoints.
+- `ping` / `pong`: check connection liveness and round-trip timing.
+- `get_headers` / `headers`: request and return a bounded sequence of block headers.
+- `get_blocks` / `blocks`: request and return bounded block data by known identifiers.
+- `new_block`: announce a candidate block; receivers must independently validate it.
+
+The payload schemas, network identity, maximum batch counts, peer scoring, authentication, and rate limits must be specified before a socket server is exposed to untrusted peers. A received block announcement is never trusted merely because its frame is valid.
+
+## Security requirements before public networking
+
+- Authenticate the intended network using an explicit network identifier and handshake rules.
+- Bound message size, batch count, connection count, idle time, and per-peer request rate.
+- Validate every block and transaction locally; never trust peer-supplied balances or chain state.
+- Define deterministic chain selection and reorganization limits before synchronizing competing histories.
+- Add TLS or an independently reviewed authenticated transport design where appropriate.
+- Add adversarial tests for slow peers, malformed payloads, replayed messages, duplicate announcements, and resource exhaustion.
+
+## Implementation status
+
+`prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, and socket-like send/receive helpers. It is deliberately transport-light and is not yet a running peer-to-peer node.
