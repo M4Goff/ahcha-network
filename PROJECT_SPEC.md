@@ -55,6 +55,8 @@ The 10-block interval and 4x/¼x clamps are proposed engineering parameters, not
 
 The new module is deliberately isolated. It is not yet connected to block serialization, block hashing, mining, chain validation, cumulative-work fork choice, persistence, or peer synchronization. Activating it requires a versioned block-header/consensus migration, a fixed genesis/network PoW limit, validation of every historical target transition, and a coordinated protocol activation rule. Legacy and numeric-target blocks must never be silently accepted as interchangeable.
 
+A deterministic scenario model has been added in `prototype/pow_simulation.py` with tests in `prototype/test_pow_simulation.py`. It models expected block intervals under constant and changing hash rate, plus a simple uniform timestamp-bias diagnostic. It is not a mining benchmark or an attack simulation: it omits Poisson block-time variance, network propagation, miner strategy, and the interaction of manipulated timestamps with median-time-past. Results must not be treated as proof that the retarget rule is manipulation-resistant. The retarget helper also rejects history windows with duplicate, skipped, or out-of-order heights and rejects historical targets above the configured PoW limit.
+
 These rules are a research baseline only. They do not constitute finalized AHCHA consensus.
 
 Before a public test network can be considered meaningful, the project must specify and review:
@@ -125,7 +127,7 @@ Wallet integration must wait until the node API, transaction format, address sch
 - Final transaction model and signature scheme (the current UTXO/Ed25519 implementation remains experimental).
 - Final on-chain address standard and network HRP/prefix; the current Bech32m codec is experimental.
 - Username-to-address resolution and registration rules.
-- Final decision on the proposed 10-interval retarget window and ¼x–4x clamps after simulation and independent review.
+- Final decision on the proposed 10-interval retarget window and ¼x–4x clamps after stochastic simulation, timestamp-manipulation analysis, and independent review.
 - Node implementation language and supported platforms.
 - Governance, upgrades, and launch procedures.
 
