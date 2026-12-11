@@ -1,11 +1,11 @@
 # AHCHA peer protocol — working draft
 
 **Version:** 0.1  
-**Status:** transport framing prototype; not a finalized network or consensus specification.
+**Status:** evolving prototype specification; not a finalized network or consensus specification.
 
 ## Scope
 
-The first network milestone defines a bounded message envelope and a small vocabulary for future peer communication. It does not yet implement TCP listeners, peer discovery, peer authentication, block/header synchronization, fork choice, encryption, or denial-of-service protection.
+The prototype currently includes bounded message framing, pinned authenticated encrypted TCP sessions, and an initial request/response adapter for block retrieval and direct-extension validation. It still does not define production peer discovery, fork choice, chain reorganization, robust denial-of-service protection, or a finalized consensus/network specification.
 
 ## Wire framing
 
@@ -84,7 +84,7 @@ This is intended only for local development and controlled experiments. It is un
 
 `prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, socket-like send/receive helpers, strict validation of the initial hello identity fields, and bounded schemas for peer lists, liveness checks, header/block requests, and block announcements. It is deliberately transport-light and is not yet a running peer-to-peer node.
 
-## Cryptographic peer identity milestone (implemented primitives; transport integration pending)
+## Cryptographic peer identity milestone (primitives; now used by secure TCP sessions)
 
 The prototype now includes `prototype/peer_auth.py`, using the established Ed25519 implementation from the existing `cryptography` dependency:
 
@@ -97,7 +97,7 @@ The prototype now includes `prototype/peer_auth.py`, using the established Ed255
 These are cryptographic primitives and unit tests, not yet an authenticated TCP handshake. The current `peer_transport.py` still performs only the unauthenticated hello exchange. Do not expose it to untrusted networks or treat a self-presented public key as a trusted peer: a deployment needs an out-of-band trust/pinning or reviewed peer-admission policy, integration of both challenge directions into the live session, strict handshake timeouts, and independent security review. Authentication does not encrypt traffic; authenticated encryption and session-key establishment remain a separate next milestone.
 
 
-## Secure-channel primitives milestone (transport integration pending)
+## Secure-channel primitives milestone (integrated into the separate secure TCP transport)
 
 Added `prototype/secure_transport.py` and `prototype/test_secure_transport.py`:
 
