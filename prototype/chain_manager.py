@@ -116,6 +116,14 @@ class ChainManager:
     def add_block(self, block: Block) -> ChainUpdate:
         old_tip = self.chain.tip.block_hash
         old_chain = self.chain
+        if isinstance(block, Block) and block.block_hash in self._blocks:
+            return ChainUpdate(
+                accepted=False,
+                active_chain_changed=False,
+                old_tip=old_tip,
+                new_tip=old_tip,
+                reorg_depth=0,
+            )
         candidate = self._validated_candidate(block)
         self._blocks[block.block_hash] = block
 
