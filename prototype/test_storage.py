@@ -112,5 +112,67 @@ class SQLiteBlockStoreTests(unittest.TestCase):
             chain.save_to_store(store)
 
 
+
+    def test_integrity_check_passes_for_valid_chain(self):
+        chain = self.make_chain()
+        store = SQLiteBlockStore(self.db_path)
+        chain.save_to_store(store)
+        self.assertTrue(store.verify_integrity())
+
+    def test_online_backup_can_be_reopened_and_verified(self):
+        chain = self.make_chain()
+        store = SQLiteBlockStore(self.db_path)
+        chain.save_to_store(store)
+        reward = CoinbaseTransaction(1, (TxOutput("b" * 64, 60),))
+        chain.add_demo_block([reward.to_record()], 2, store=store)
+        backup_path = Path(self.temp_dir.name) / "backup.sqlite3"
+        store.backup_to(backup_path)
+        backup = SQLiteBlockStore(backup_path)
+        self.assertTrue(backup.verify_integrity())
+        reopened = Chain.from_store(
+            backup,
+            difficulty=1,
+            max_supply_units=300,
+            reward_schedule=self.schedule,
+        )
+        self.assertEqual(reopened.tip.block_hash, chain.tip.block_hash)
+        self.assertEqual(reopened.replay_state().balance("b" * 64), 60)
+
+    def test_backup_rejects_same_source_destination(self):
+        store = SQLiteBlockStore(self.db_path)
+        with self.assertRaises(ValueError):
+            store.backup_to(self.db_path)
+
+    def test_old_schema_metadata_gets_user_version_migration(self):
+        chain = self.make_chain()
+        store = SQLiteBlockStore(self.db_path)
+        chain.save_to_store(store)
+        with sqlite3.connect(self.db_path) as connection:
+            connection.execute("PRAGMA user_version = 0")
+        migrated = SQLiteBlockStore(self.db_path)
+        self.assertTrue(migrated.verify_integrity())
+
+    def test_load_rejects_broken_parent_link_even_if_json_is_valid(self):
+        chain = self.make_chain()
+        store = SQLiteBlockStore(self.db_path)
+        chain.save_to_store(store)
+        reward = CoinbaseTransaction(1, (TxOutput("c" * 64, 50),))
+        chain.add_demo_block([reward.to_record()], 2, store=store)
+        with sqlite3.connect(self.db_path) as connection:
+            raw = connection.execute(
+                "SELECT block_json FROM blocks WHERE height=1"
+            ).fetchone()[0]
+            record = json.loads(raw)
+            record["previous_hash"] = "f" * 64
+            from ahcha_node import calculate_hash
+            payload = {key: value for key, value in record.items() if key != "block_hash"}
+            record["block_hash"] = calculate_hash(payload)
+            connection.execute(
+                "UPDATE blocks SET block_json=? WHERE height=1",
+                (json.dumps(record),),
+            )
+        with self.assertRaises(ValueError):
+            store.load_blocks()
+
 if __name__ == "__main__":
     unittest.main()
