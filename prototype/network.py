@@ -275,7 +275,7 @@ def _validate_transaction_record(record: Any) -> None:
         if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
             raise ValueError("transaction output amount must be a positive integer")
     try:
-        from transactions import transaction_from_record
+        from ahcha_node import transaction_from_record
         transaction_from_record(record)
     except (ImportError, TypeError, ValueError, KeyError) as exc:
         raise ValueError("transaction record fails structural validation") from exc
