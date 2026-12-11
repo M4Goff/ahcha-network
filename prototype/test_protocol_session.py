@@ -1,0 +1,120 @@
+import threading
+import unittest
+
+from ahcha_node import Chain
+from peer_auth import generate_identity
+from protocol_session import (
+    SecureProtocolSession,
+    append_validated_block,
+    block_to_record,
+)
+from secure_peer_transport import SecurePeerListener, connect_secure_peer
+
+
+class SecureProtocolSessionTests(unittest.TestCase):
+    NETWORK = "ahcha-protocol-test"
+
+    def setUp(self):
+        self.alice_private, self.alice = generate_identity()
+        self.bob_private, self.bob = generate_identity()
+        self.alice_chain = Chain(difficulty=0)
+        self.bob_chain = Chain(difficulty=0)
+        self.genesis_hash = self.alice_chain.tip.block_hash
+        self.bob_chain.add_demo_block(
+            [{"type": "demo", "value": "block one"}], timestamp=2
+        )
+
+    def _connect(self):
+        listener = SecurePeerListener(
+            network_id=self.NETWORK,
+            genesis_hash=self.genesis_hash,
+            identity_private_key=self.bob_private,
+            trusted_peer_public_keys=[self.alice.public_key],
+        )
+        address = listener.start()
+        accepted, errors = [], []
+
+        def serve():
+            try:
+                accepted.append(listener.accept())
+            except Exception as exc:
+                errors.append(exc)
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        client = connect_secure_peer(
+            *address,
+            network_id=self.NETWORK,
+            genesis_hash=self.genesis_hash,
+            identity_private_key=self.alice_private,
+            trusted_peer_public_keys=[self.bob.public_key],
+        )
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors, [])
+        return listener, client, accepted[0]
+
+    def test_protocol_messages_travel_inside_encrypted_session(self):
+        listener, client_connection, server_connection = self._connect()
+        client = SecureProtocolSession(client_connection)
+        server = SecureProtocolSession(server_connection)
+        try:
+            request_id = client.request_id()
+            client.send("ping", request_id, {"nonce": "healthcheck-1"})
+            response = server.handle_once(self.bob_chain)
+            self.assertEqual(response["message_type"], "pong")
+            self.assertEqual(response["request_id"], request_id)
+            self.assertEqual(client.receive()["payload"]["nonce"], "healthcheck-1")
+
+            request_id = client.request_id()
+            client.send(
+                "get_headers", request_id,
+                {"locator": [self.genesis_hash], "limit": 20},
+            )
+            response = server.handle_once(self.bob_chain)
+            self.assertEqual(len(response["payload"]["headers"]), 1)
+            self.assertEqual(response["payload"]["headers"][0]["block_hash"],
+                             self.bob_chain.blocks[1].block_hash)
+            self.assertEqual(client.receive()["request_id"], request_id)
+        finally:
+            client.close()
+            server.close()
+            listener.close()
+
+    def test_block_download_and_consensus_validated_append(self):
+        listener, client_connection, server_connection = self._connect()
+        client = SecureProtocolSession(client_connection)
+        server = SecureProtocolSession(server_connection)
+        try:
+            block_hash = self.bob_chain.blocks[1].block_hash
+            request_id = client.request_id()
+            client.send("get_blocks", request_id, {"block_hashes": [block_hash]})
+            server.handle_once(self.bob_chain)
+            response = client.receive()
+            self.assertEqual(response["message_type"], "blocks")
+            record = response["payload"]["blocks"][0]
+            self.assertTrue(append_validated_block(self.alice_chain, record))
+            self.assertEqual(self.alice_chain.tip.block_hash, block_hash)
+            self.assertFalse(append_validated_block(self.alice_chain, record))
+        finally:
+            client.close()
+            server.close()
+            listener.close()
+
+    def test_invalid_block_does_not_change_chain(self):
+        record = block_to_record(self.bob_chain.blocks[1])
+        record["nonce"] += 1
+        original_length = len(self.alice_chain.blocks)
+        with self.assertRaisesRegex(ValueError, "consensus validation"):
+            append_validated_block(self.alice_chain, record)
+        self.assertEqual(len(self.alice_chain.blocks), original_length)
+
+    def test_non_extending_block_is_rejected(self):
+        record = block_to_record(self.bob_chain.blocks[1])
+        record["height"] = 5
+        with self.assertRaisesRegex(ValueError, "directly extend"):
+            append_validated_block(self.alice_chain, record)
+
+
+if __name__ == "__main__":
+    unittest.main()
