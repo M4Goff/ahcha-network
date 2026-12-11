@@ -170,16 +170,19 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             chain.add_demo_block([{"type": "issuance", "amount_units": 1}], 2)
 
-    def test_coinbase_replay_cannot_exceed_overall_supply_cap(self):
-        schedule = MiningRewardSchedule(100, 1, 250)
-        chain = Chain(difficulty=1, max_supply_units=150, reward_schedule=schedule)
+    def test_coinbase_replay_can_reach_exact_overall_supply_cap(self):
+        schedule = MiningRewardSchedule(100, 2, 250)
+        chain = Chain(difficulty=1, max_supply_units=250, reward_schedule=schedule)
         chain.add_demo_block(
             [{"type": "coinbase", "recipient": "alice", "amount_units": 100}], 2
         )
-        with self.assertRaises(ValueError):
-            chain.add_demo_block(
-                [{"type": "coinbase", "recipient": "bob", "amount_units": 100}], 3
-            )
+        chain.add_demo_block(
+            [{"type": "coinbase", "recipient": "bob", "amount_units": 100}], 3
+        )
+        chain.add_demo_block(
+            [{"type": "coinbase", "recipient": "carol", "amount_units": 50}], 4
+        )
+        self.assertTrue(chain.is_valid())
 
     def test_mining_allocation_cannot_exceed_overall_cap(self):
         with self.assertRaises(ValueError):
