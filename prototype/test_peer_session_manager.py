@@ -149,6 +149,59 @@ class PeerSessionManagerTests(unittest.TestCase):
             carol.close()
             peers.close()
 
+    def test_outbound_connection_automatically_synchronizes_chain(self):
+        server_private, server_identity = generate_identity()
+        client_private, client_identity = generate_identity()
+        server_chain = Chain(difficulty=0)
+        expected_block = server_chain.add_demo_block(
+            [{"type": "server", "height": 1}], timestamp=2
+        )
+        client_chain = Chain(difficulty=0)
+        genesis_hash = server_chain.blocks[0].block_hash
+        server_manager = PeerSessionManager(
+            listener=SecurePeerListener(
+                network_id="ahcha-auto-sync-test",
+                genesis_hash=genesis_hash,
+                identity_private_key=server_private,
+                trusted_peer_public_keys=[client_identity.public_key],
+                timeout=2,
+            ),
+            chain_manager=ChainManager(server_chain),
+            max_peers=2,
+            idle_timeout=10,
+        )
+        client_manager = PeerSessionManager(
+            listener=SecurePeerListener(
+                network_id="ahcha-auto-sync-test",
+                genesis_hash=genesis_hash,
+                identity_private_key=client_private,
+                trusted_peer_public_keys=[server_identity.public_key],
+                timeout=2,
+            ),
+            chain_manager=ChainManager(client_chain),
+            max_peers=2,
+            idle_timeout=10,
+        )
+        server_address = server_manager.start()
+        client_manager.start()
+        try:
+            client_manager.connect_peer(
+                *server_address,
+                network_id="ahcha-auto-sync-test",
+                genesis_hash=genesis_hash,
+                identity_private_key=client_private,
+                trusted_peer_public_keys=[server_identity.public_key],
+                timeout=5,
+            )
+            self.assertEqual(
+                client_manager.chain_manager.active_chain.tip.block_hash,
+                expected_block.block_hash,
+            )
+            self.assertEqual(client_manager.peer_count, 1)
+        finally:
+            client_manager.close()
+            server_manager.close()
+
     def test_rejects_invalid_capacity(self):
         private, identity = generate_identity()
         chain = Chain(difficulty=0)
