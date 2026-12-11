@@ -10,7 +10,8 @@
     ],
     "elapsed_clamp": "[timespan/4, timespan*4]",
     "per_period_target_change_cap": "[parent_target/2, parent_target*2]",
-    "rounding": "floor integer division"
+    "rounding": "floor integer division",
+    "base_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
   },
   "vectors": [
     {
