@@ -1,1 +1,80 @@
-import unittest\n\nfrom cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey\n\nfrom transactions import OutPoint, Transaction, TxInput, TxOutput, UTXOLedger, public_key_hex\n\n\nclass TransactionTests(unittest.TestCase):\n    def setUp(self):\n        self.alice = Ed25519PrivateKey.generate()\n        self.bob = Ed25519PrivateKey.generate()\n        self.carol = Ed25519PrivateKey.generate()\n        self.funding = OutPoint(\"a\" * 64, 0)\n        self.initial = {self.funding: TxOutput(public_key_hex(self.alice), 100)}\n\n    def signed_payment(self, recipient_key, amount=90):\n        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(recipient_key), amount),))\n        return tx.sign_input(0, self.alice)\n\n    def test_transaction_id_is_deterministic_and_signature_does_not_change_it(self):\n        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),))\n        signed = tx.sign_input(0, self.alice)\n        self.assertEqual(tx.txid, signed.txid)\n        self.assertEqual(len(tx.txid), 64)\n\n    def test_duplicate_inputs_are_rejected(self):\n        with self.assertRaises(ValueError):\n            Transaction((TxInput(self.funding), TxInput(self.funding)),\n                        (TxOutput(public_key_hex(self.bob), 90),))\n\n    def test_non_positive_output_is_rejected(self):\n        with self.assertRaises(ValueError):\n            TxOutput(public_key_hex(self.bob), 0)\n\n    def test_signed_payment_updates_balances_and_returns_fee(self):\n        ledger = UTXOLedger(self.initial)\n        tx = Transaction((TxInput(self.funding),),\n                         (TxOutput(public_key_hex(self.bob), 70), TxOutput(public_key_hex(self.alice), 20)))\n        fee = ledger.apply(tx.sign_input(0, self.alice))\n        self.assertEqual(fee, 10)\n        self.assertEqual(ledger.balance(public_key_hex(self.bob)), 70)\n        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 20)\n\n    def test_overspending_does_not_mutate_ledger(self):\n        ledger = UTXOLedger(self.initial)\n        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 101),))\n        with self.assertRaises(ValueError):\n            ledger.apply(tx.sign_input(0, self.alice))\n        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 100)\n        self.assertEqual(len(ledger.utxos), 1)\n\n    def test_double_spend_is_rejected(self):\n        ledger = UTXOLedger(self.initial)\n        ledger.apply(self.signed_payment(self.bob))\n        with self.assertRaises(ValueError):\n            ledger.apply(self.signed_payment(self.carol))\n\n    def test_missing_input_is_rejected(self):\n        ledger = UTXOLedger()\n        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 1),))\n        with self.assertRaises(ValueError):\n            ledger.apply(tx.sign_input(0, self.alice))\n\n    def test_wrong_key_cannot_spend_output(self):\n        ledger = UTXOLedger(self.initial)\n        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),))\n        with self.assertRaises(ValueError):\n            ledger.apply(tx.sign_input(0, self.carol))\n        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 100)\n\n    def test_modified_output_invalidates_signature(self):\n        ledger = UTXOLedger(self.initial)\n        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),)).sign_input(0, self.alice)\n        altered = Transaction(tx.inputs, (TxOutput(public_key_hex(self.carol), 90),))\n        with self.assertRaises(ValueError):\n            ledger.apply(altered)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n
+import unittest
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from transactions import OutPoint, Transaction, TxInput, TxOutput, UTXOLedger, public_key_hex
+
+
+class TransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.alice = Ed25519PrivateKey.generate()
+        self.bob = Ed25519PrivateKey.generate()
+        self.carol = Ed25519PrivateKey.generate()
+        self.funding = OutPoint("a" * 64, 0)
+        self.initial = {self.funding: TxOutput(public_key_hex(self.alice), 100)}
+
+    def signed_payment(self, recipient_key, amount=90):
+        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(recipient_key), amount),))
+        return tx.sign_input(0, self.alice)
+
+    def test_transaction_id_is_deterministic_and_signature_does_not_change_it(self):
+        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),))
+        signed = tx.sign_input(0, self.alice)
+        self.assertEqual(tx.txid, signed.txid)
+        self.assertEqual(len(tx.txid), 64)
+
+    def test_duplicate_inputs_are_rejected(self):
+        with self.assertRaises(ValueError):
+            Transaction((TxInput(self.funding), TxInput(self.funding)),
+                        (TxOutput(public_key_hex(self.bob), 90),))
+
+    def test_non_positive_output_is_rejected(self):
+        with self.assertRaises(ValueError):
+            TxOutput(public_key_hex(self.bob), 0)
+
+    def test_signed_payment_updates_balances_and_returns_fee(self):
+        ledger = UTXOLedger(self.initial)
+        tx = Transaction((TxInput(self.funding),),
+                         (TxOutput(public_key_hex(self.bob), 70), TxOutput(public_key_hex(self.alice), 20)))
+        fee = ledger.apply(tx.sign_input(0, self.alice))
+        self.assertEqual(fee, 10)
+        self.assertEqual(ledger.balance(public_key_hex(self.bob)), 70)
+        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 20)
+
+    def test_overspending_does_not_mutate_ledger(self):
+        ledger = UTXOLedger(self.initial)
+        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 101),))
+        with self.assertRaises(ValueError):
+            ledger.apply(tx.sign_input(0, self.alice))
+        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 100)
+        self.assertEqual(len(ledger.utxos), 1)
+
+    def test_double_spend_is_rejected(self):
+        ledger = UTXOLedger(self.initial)
+        ledger.apply(self.signed_payment(self.bob))
+        with self.assertRaises(ValueError):
+            ledger.apply(self.signed_payment(self.carol))
+
+    def test_missing_input_is_rejected(self):
+        ledger = UTXOLedger()
+        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 1),))
+        with self.assertRaises(ValueError):
+            ledger.apply(tx.sign_input(0, self.alice))
+
+    def test_wrong_key_cannot_spend_output(self):
+        ledger = UTXOLedger(self.initial)
+        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),))
+        with self.assertRaises(ValueError):
+            ledger.apply(tx.sign_input(0, self.carol))
+        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 100)
+
+    def test_modified_output_invalidates_signature(self):
+        ledger = UTXOLedger(self.initial)
+        tx = Transaction((TxInput(self.funding),), (TxOutput(public_key_hex(self.bob), 90),)).sign_input(0, self.alice)
+        altered = Transaction(tx.inputs, (TxOutput(public_key_hex(self.carol), 90),))
+        with self.assertRaises(ValueError):
+            ledger.apply(altered)
+
+
+if __name__ == "__main__":
+    unittest.main()
