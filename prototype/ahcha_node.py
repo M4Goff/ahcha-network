@@ -218,7 +218,12 @@ class Chain:
     def tip(self) -> Block:
         return self.blocks[-1]
 
-    def add_demo_block(self, data: list[dict[str, Any]], timestamp: int) -> Block:
+    def add_demo_block(
+        self,
+        data: list[dict[str, Any]],
+        timestamp: int,
+        store: "SQLiteBlockStore | None" = None,
+    ) -> Block:
         block = mine_block(
             height=len(self.blocks),
             previous_hash=self.tip.block_hash,
@@ -230,7 +235,37 @@ class Chain:
         if not self.is_valid():
             self.blocks.pop()
             raise ValueError("Block violates chain or issuance rules")
+        if store is not None:
+            try:
+                store.append_block(block)
+            except Exception:
+                self.blocks.pop()
+                raise
         return block
+
+    def save_to_store(self, store: "SQLiteBlockStore") -> None:
+        """Persist this complete chain into an empty SQLite block store."""
+        store.initialize(self)
+
+    @classmethod
+    def from_store(
+        cls,
+        store: "SQLiteBlockStore",
+        *,
+        difficulty: int,
+        max_supply_units: int | None = None,
+        reward_schedule: MiningRewardSchedule | None = None,
+    ) -> "Chain":
+        """Reopen a stored chain and fully revalidate it using supplied parameters."""
+        chain = cls(
+            difficulty=difficulty,
+            max_supply_units=max_supply_units,
+            reward_schedule=reward_schedule,
+        )
+        chain.blocks = list(store.load_blocks())
+        if not chain.is_valid():
+            raise ValueError("stored chain fails full consensus and ledger replay")
+        return chain
 
     def replay_state(self) -> UTXOLedger:
         """Replay all reward-schedule blocks into a fresh UTXO ledger.
