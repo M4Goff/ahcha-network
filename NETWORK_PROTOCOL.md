@@ -108,3 +108,16 @@ Added `prototype/secure_transport.py` and `prototype/test_secure_transport.py`:
 - ChaCha20-Poly1305 protects records with transcript- and direction-bound associated data and strict ordered sequence numbers; replay, reordering, and tampering are rejected.
 
 This is a set of cryptographic building blocks, not yet a live TCP secure handshake. The application must verify both signatures against identities obtained from a trusted pinning/admission mechanism before calling `derive_secure_channels`. Ephemeral keys must never be reused. The channel currently requires ordered delivery and has no key-update/rekey protocol. Do not expose the existing plaintext TCP transport to untrusted networks. Production use requires a complete handshake state machine, protocol framing integration, limits/timeouts, key storage policy, interoperability tests, fuzzing, and independent cryptographic review.
+
+## Authenticated encrypted TCP sessions (prototype integration)
+
+`prototype/secure_peer_transport.py` adds a separate TCP session API:
+
+- `SecurePeerListener` accepts a connection and `connect_secure_peer` initiates one.
+- Both endpoints are configured with the remote Ed25519 public key out of band. A presented key not present in that pin set is rejected. A fingerprint is useful for display, but the trust decision is the exact configured public key.
+- The peers exchange bounded hello frames containing the network ID, genesis hash, Ed25519 identity, fresh X25519 ephemeral public key, and fresh random nonce.
+- Both endpoints sign the same canonical transcript and verify the remote signature against the pinned identity before deriving session keys.
+- X25519, HKDF-SHA256, and directional ChaCha20-Poly1305 keys protect persistent ordered records. Each record is sequence checked; replay, reordering, and modification are rejected.
+- Handshake frames are capped at 4 KiB; plaintext application messages are capped at 1 MiB; socket operations use a configurable timeout. The listener has a bounded accept backlog and handles one accepted session at a time.
+
+The API currently carries opaque application bytes; it is not yet wired to the higher-level block/header message dispatcher, peer discovery, or synchronization logic. There is no key-update/rekey protocol, concurrent session manager, peer scoring, rate limiting, or production-grade denial-of-service defense. The existing `prototype/peer_transport.py` remains a separate plaintext hello-only local experiment. Do not expose that legacy transport to untrusted networks. The new secure transport is still a research prototype and requires local execution of the complete test suite, fuzzing, interoperability testing across independent implementations, operational key storage design, and independent security review before any public deployment.
