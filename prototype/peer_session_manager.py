@@ -1,0 +1,185 @@
+"""Bounded concurrent manager for authenticated persistent peer sessions.
+
+This component serves requests on independent peer threads. It does not yet
+provide autonomous peer discovery, reconnection, outbound request multiplexing,
+or production-grade abuse scoring.
+"""
+from __future__ import annotations
+
+import socket
+import threading
+from typing import Any
+
+from peer_auth import PeerIdentity
+from protocol_session import SecureProtocolSession
+from secure_peer_transport import (
+    SecurePeerConnection,
+    SecurePeerListener,
+    connect_secure_peer,
+)
+
+
+class PeerSessionManager:
+    def __init__(
+        self,
+        *,
+        listener: SecurePeerListener,
+        chain_manager: Any,
+        transaction_pool: Any = None,
+        max_peers: int = 32,
+        idle_timeout: float = 60.0,
+    ) -> None:
+        from chain_manager import ChainManager
+        if not isinstance(listener, SecurePeerListener):
+            raise ValueError("listener must be a SecurePeerListener")
+        if not isinstance(chain_manager, ChainManager):
+            raise ValueError("chain_manager must be a ChainManager")
+        if not isinstance(max_peers, int) or isinstance(max_peers, bool) or not 1 <= max_peers <= 128:
+            raise ValueError("max_peers must be between 1 and 128")
+        if not isinstance(idle_timeout, (int, float)) or isinstance(idle_timeout, bool) or idle_timeout <= 0:
+            raise ValueError("idle_timeout must be positive")
+        self.listener = listener
+        self.chain_manager = chain_manager
+        self.transaction_pool = transaction_pool
+        self.max_peers = max_peers
+        self.idle_timeout = float(idle_timeout)
+        self._lock = threading.RLock()
+        self._stop = threading.Event()
+        self._sessions: dict[str, SecurePeerConnection] = {}
+        self._workers: dict[str, threading.Thread] = {}
+        self._accept_thread: threading.Thread | None = None
+        self._started = False
+
+    @property
+    def peer_ids(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(self._sessions)
+
+    @property
+    def peer_count(self) -> int:
+        with self._lock:
+            return len(self._sessions)
+
+    def start(self) -> tuple[str, int]:
+        with self._lock:
+            if self._started:
+                raise RuntimeError("peer session manager is already started")
+            address = self.listener.start()
+            self._started = True
+            self._accept_thread = threading.Thread(
+                target=self._accept_loop,
+                name="ahcha-peer-accept",
+                daemon=True,
+            )
+            self._accept_thread.start()
+            return address
+
+    def _accept_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                connection = self.listener.accept()
+            except (socket.timeout, TimeoutError):
+                continue
+            except OSError:
+                if self._stop.is_set():
+                    return
+                continue
+            try:
+                self.add_connection(connection)
+            except Exception:
+                connection.close()
+
+    def add_connection(self, connection: SecurePeerConnection) -> str:
+        if not isinstance(connection, SecurePeerConnection):
+            raise ValueError("connection must be an authenticated SecurePeerConnection")
+        peer_id = connection.remote_identity.public_key
+        with self._lock:
+            if not self._started or self._stop.is_set():
+                raise RuntimeError("peer session manager is not running")
+            if peer_id in self._sessions:
+                raise ValueError("a session for this peer identity already exists")
+            if len(self._sessions) >= self.max_peers:
+                raise ValueError("maximum concurrent peer count reached")
+            connection.set_timeout(self.idle_timeout)
+            self._sessions[peer_id] = connection
+            worker = threading.Thread(
+                target=self._serve_peer,
+                args=(peer_id, connection),
+                name=f"ahcha-peer-{peer_id[:12]}",
+                daemon=True,
+            )
+            self._workers[peer_id] = worker
+            worker.start()
+        return peer_id
+
+    def connect_peer(
+        self,
+        host: str,
+        port: int,
+        *,
+        network_id: str,
+        genesis_hash: str,
+        identity_private_key: Any,
+        trusted_peer_public_keys: list[str] | tuple[str, ...],
+        timeout: float = 5.0,
+    ) -> str:
+        connection = connect_secure_peer(
+            host, port,
+            network_id=network_id,
+            genesis_hash=genesis_hash,
+            identity_private_key=identity_private_key,
+            trusted_peer_public_keys=trusted_peer_public_keys,
+            timeout=timeout,
+        )
+        try:
+            return self.add_connection(connection)
+        except Exception:
+            connection.close()
+            raise
+
+    def _serve_peer(self, peer_id: str, connection: SecurePeerConnection) -> None:
+        session = SecureProtocolSession(connection)
+        try:
+            while not self._stop.is_set():
+                session.handle_once(self.chain_manager, self.transaction_pool)
+        except (ConnectionError, OSError, TimeoutError, ValueError, PermissionError):
+            pass
+        finally:
+            session.close()
+            with self._lock:
+                if self._sessions.get(peer_id) is connection:
+                    self._sessions.pop(peer_id, None)
+                    self._workers.pop(peer_id, None)
+
+    def disconnect(self, peer_id: str) -> bool:
+        with self._lock:
+            connection = self._sessions.pop(peer_id, None)
+            self._workers.pop(peer_id, None)
+        if connection is None:
+            return False
+        connection.close()
+        return True
+
+    def close(self) -> None:
+        self._stop.set()
+        self.listener.close()
+        with self._lock:
+            connections = list(self._sessions.values())
+            workers = list(self._workers.values())
+            self._sessions.clear()
+            self._workers.clear()
+        for connection in connections:
+            connection.close()
+        for worker in workers:
+            if worker is not threading.current_thread():
+                worker.join(timeout=2.0)
+        if self._accept_thread is not None:
+            self._accept_thread.join(timeout=2.0)
+        self._started = False
+
+    def __enter__(self) -> "PeerSessionManager":
+        self.start()
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        self.close()
