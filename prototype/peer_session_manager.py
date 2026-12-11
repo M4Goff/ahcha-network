@@ -1,8 +1,9 @@
 """Bounded concurrent manager for authenticated persistent peer sessions.
 
-This component serves requests on independent peer threads. It does not yet
-provide autonomous peer discovery, reconnection, outbound request multiplexing,
-or production-grade abuse scoring.
+This component serves requests on independent peer threads and relays newly
+accepted blocks and transactions to other peers while excluding the source.
+It does not yet provide autonomous discovery, reconnection, outbound request
+multiplexing, or production-grade abuse scoring.
 """
 from __future__ import annotations
 
@@ -65,6 +66,7 @@ class PeerSessionManager:
         with self._lock:
             if self._started:
                 raise RuntimeError("peer session manager is already started")
+            self._stop.clear()
             address = self.listener.start()
             self._started = True
             self._accept_thread = threading.Thread(
