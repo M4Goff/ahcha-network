@@ -47,7 +47,12 @@ class ChainManager:
                 raise ValueError(f"{name} must be a positive integer")
         if max_retained_blocks < len(chain.blocks):
             raise ValueError("retained-block limit is smaller than the active chain")
-        self.chain = chain
+        self.chain = Chain(
+            difficulty=chain.difficulty,
+            max_supply_units=chain.max_supply_units,
+            reward_schedule=chain.reward_schedule,
+        )
+        self.chain.blocks = list(chain.blocks)
         self.max_retained_blocks = max_retained_blocks
         self.max_reorg_depth = max_reorg_depth
         self._blocks: dict[str, Block] = {
