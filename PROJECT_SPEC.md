@@ -101,3 +101,8 @@ Wallet integration must wait until the node API, transaction format, address sch
 - Governance, upgrades, and launch procedures.
 
 No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction, ledger, issuance, address, and monetary code is experimental, uses in-memory state where applicable, and must not be used to store or transfer real value.
+
+
+### Peer identity implementation note (working prototype)
+
+The repository now contains Ed25519 peer identity and challenge-response primitives in `prototype/peer_auth.py`, with tests in `prototype/test_peer_auth.py`. Proofs are domain-separated and bind a fresh 256-bit challenge to the configured network ID, genesis hash, prover key, and verifier key. Independent challenges in both directions are required for mutual authentication. A bounded in-memory replay guard is provided. This does not yet integrate authentication into the TCP transport, establish encryption/session keys, define peer trust or admission, or make the network production-ready. The existing TCP hello transport remains unauthenticated and loopback-only. Public networking remains prohibited pending integration, adversarial testing, and independent review.
