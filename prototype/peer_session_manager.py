@@ -229,7 +229,14 @@ class PeerSessionManager:
         if not update.accepted:
             return {}
         if update.active_chain_changed and self.transaction_pool is not None:
-            self.transaction_pool.reconcile(self.chain_manager.active_chain)
+            detached_transactions = [
+                item for detached in update.disconnected_blocks
+                for item in detached.data if item.get("type") == "transaction"
+            ]
+            self.transaction_pool.reconcile(
+                self.chain_manager.active_chain,
+                reintroduced_records=detached_transactions,
+            )
         return self._relay_block_record(block_to_record(block))
 
     def disconnect(self, peer_id: str) -> bool:
