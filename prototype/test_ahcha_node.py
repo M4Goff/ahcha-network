@@ -2,6 +2,7 @@ import unittest
 from dataclasses import replace
 
 from ahcha_node import Chain, calculate_hash, mine_block
+from mining_rewards import MiningRewardSchedule
 
 
 class ChainPrototypeTests(unittest.TestCase):
@@ -81,6 +82,119 @@ class ChainPrototypeTests(unittest.TestCase):
         for cap in (0, -1, True):
             with self.subTest(cap=cap), self.assertRaises(ValueError):
                 Chain(max_supply_units=cap)
+
+
+class CoinbaseConsensusPrototypeTests(unittest.TestCase):
+    def setUp(self):
+        self.schedule = MiningRewardSchedule(
+            initial_subsidy_units=100,
+            halving_interval=2,
+            mining_allocation_units=250,
+        )
+
+    def make_chain(self):
+        return Chain(
+            difficulty=1,
+            max_supply_units=300,
+            reward_schedule=self.schedule,
+        )
+
+    def test_valid_coinbase_within_subsidy_is_accepted(self):
+        chain = self.make_chain()
+        block = chain.add_demo_block(
+            [{"type": "coinbase", "recipient": "test-recipient", "amount_units": 80}],
+            2,
+        )
+        self.assertEqual(block.height, 1)
+        self.assertTrue(chain.is_valid())
+
+    def test_block_may_forfeit_reward(self):
+        chain = self.make_chain()
+        chain.add_demo_block([{"type": "note"}], 2)
+        self.assertTrue(chain.is_valid())
+
+    def test_coinbase_cannot_exceed_height_subsidy(self):
+        chain = self.make_chain()
+        with self.assertRaises(ValueError):
+            chain.add_demo_block(
+                [{"type": "coinbase", "recipient": "alice", "amount_units": 101}],
+                2,
+            )
+
+    def test_coinbase_cannot_exceed_remaining_mining_allocation(self):
+        chain = self.make_chain()
+        chain.add_demo_block(
+            [{"type": "coinbase", "recipient": "alice", "amount_units": 100}], 2
+        )
+        chain.add_demo_block(
+            [{"type": "coinbase", "recipient": "bob", "amount_units": 100}], 3
+        )
+        with self.assertRaises(ValueError):
+            chain.add_demo_block(
+                [{"type": "coinbase", "recipient": "carol", "amount_units": 51}], 4
+            )
+
+    def test_duplicate_coinbase_is_rejected(self):
+        chain = self.make_chain()
+        with self.assertRaises(ValueError):
+            chain.add_demo_block([
+                {"type": "coinbase", "recipient": "alice", "amount_units": 1},
+                {"type": "coinbase", "recipient": "bob", "amount_units": 1},
+            ], 2)
+
+    def test_coinbase_requires_recipient_and_positive_integer_amount(self):
+        invalid = (
+            {"type": "coinbase", "amount_units": 1},
+            {"type": "coinbase", "recipient": "", "amount_units": 1},
+            {"type": "coinbase", "recipient": "alice", "amount_units": 0},
+            {"type": "coinbase", "recipient": "alice", "amount_units": -1},
+            {"type": "coinbase", "recipient": "alice", "amount_units": True},
+        )
+        for record in invalid:
+            with self.subTest(record=record), self.assertRaises(ValueError):
+                self.make_chain().add_demo_block([record], 2)
+
+    def test_genesis_cannot_contain_coinbase(self):
+        chain = self.make_chain()
+        genesis = chain.blocks[0]
+        tampered = replace(
+            genesis,
+            data=({"type": "coinbase", "recipient": "alice", "amount_units": 1},),
+        )
+        tampered = replace(tampered, block_hash=calculate_hash(tampered.hash_payload()))
+        chain.blocks[0] = tampered
+        self.assertFalse(chain.is_valid())
+
+    def test_reward_schedule_disables_legacy_issuance_records(self):
+        chain = self.make_chain()
+        with self.assertRaises(ValueError):
+            chain.add_demo_block([{"type": "issuance", "amount_units": 1}], 2)
+
+    def test_coinbase_replay_cannot_exceed_overall_supply_cap(self):
+        schedule = MiningRewardSchedule(100, 1, 250)
+        chain = Chain(difficulty=1, max_supply_units=150, reward_schedule=schedule)
+        chain.add_demo_block(
+            [{"type": "coinbase", "recipient": "alice", "amount_units": 100}], 2
+        )
+        with self.assertRaises(ValueError):
+            chain.add_demo_block(
+                [{"type": "coinbase", "recipient": "bob", "amount_units": 100}], 3
+            )
+
+    def test_mining_allocation_cannot_exceed_overall_cap(self):
+        with self.assertRaises(ValueError):
+            Chain(
+                difficulty=1,
+                max_supply_units=100,
+                reward_schedule=MiningRewardSchedule(100, 1, 101),
+            )
+
+    def test_schedule_requires_overall_supply_cap_for_coinbase(self):
+        chain = Chain(difficulty=1, reward_schedule=self.schedule)
+        with self.assertRaises(ValueError):
+            chain.add_demo_block(
+                [{"type": "coinbase", "recipient": "alice", "amount_units": 1}], 2
+            )
 
 
 if __name__ == "__main__":
