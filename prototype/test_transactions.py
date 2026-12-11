@@ -114,6 +114,23 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(ledger.balance(public_key_hex(self.bob)), 40)
         self.assertEqual(len(ledger.utxos), 2)
 
+
+    def test_coinbase_output_can_be_spent_with_owner_signature(self):
+        ledger = UTXOLedger()
+        coinbase = CoinbaseTransaction(
+            1, (TxOutput(public_key_hex(self.alice), 100),)
+        )
+        ledger.apply_coinbase(coinbase, subsidy_limit=100)
+        reward_outpoint = OutPoint(coinbase.txid, 0)
+        spend = Transaction(
+            (TxInput(reward_outpoint),),
+            (TxOutput(public_key_hex(self.bob), 90),),
+        ).sign_input(0, self.alice)
+        fee = ledger.apply(spend)
+        self.assertEqual(fee, 10)
+        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 0)
+        self.assertEqual(ledger.balance(public_key_hex(self.bob)), 90)
+
     def test_coinbase_separates_existing_fees_from_new_subsidy(self):
         ledger = UTXOLedger()
         coinbase = CoinbaseTransaction(
