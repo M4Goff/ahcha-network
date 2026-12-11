@@ -52,6 +52,24 @@ def simulate_mtp_endpoint_retarget(*, blocks: int, base_target: int,
     return history
 
 
+def validate_mtp_relative_timestamp_cap(candidate_timestamp: int, previous_timestamps: Sequence[int],
+                                        max_forward_from_mtp: int) -> None:
+    """Reject timestamps outside (MTP, MTP + cap]; useful only for policy analysis."""
+    if (not isinstance(candidate_timestamp, int) or isinstance(candidate_timestamp, bool)
+            or candidate_timestamp < 0):
+        raise ValueError("candidate_timestamp must be a non-negative integer")
+    if (not previous_timestamps or any(not isinstance(value, int) or isinstance(value, bool)
+                                       or value < 0 for value in previous_timestamps)):
+        raise ValueError("previous_timestamps must contain non-negative integers")
+    if (not isinstance(max_forward_from_mtp, int) or isinstance(max_forward_from_mtp, bool)
+            or max_forward_from_mtp < 1):
+        raise ValueError("max_forward_from_mtp must be a positive integer")
+    ordered = sorted(previous_timestamps[-11:])
+    mtp = ordered[len(ordered) // 2]
+    if not mtp < candidate_timestamp <= mtp + max_forward_from_mtp:
+        raise ValueError("candidate timestamp is outside the MTP-relative forward bound")
+
+
 def simulate_mtp_relative_timestamp_cap(*, blocks: int, base_target: int,
                                         proposed_advance_per_block: int,
                                         max_forward_from_mtp: int) -> list[dict[str, int]]:
