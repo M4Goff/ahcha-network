@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 
 from pow_consensus import (
     MAX_TIMESPAN, MIN_TIMESPAN, POW_LIMIT, RETARGET_INTERVAL,
@@ -88,6 +90,31 @@ class NumericPowTests(unittest.TestCase):
         for target in (0, -1, POW_LIMIT + 1, True, 1.5):
             with self.subTest(target=target), self.assertRaises(ValueError):
                 block_work(target)
+
+    def test_shared_json_vectors_match_reference_calculation(self):
+        vector_path = Path(__file__).resolve().parents[1] / "consensus" / "pow_retarget_vectors.json"
+        vectors = json.loads(vector_path.read_text(encoding="utf-8"))
+        self.assertEqual(vectors["format"], "ahcha-pow-retarget-v1-draft")
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["name"]):
+                target = int(vector["parent_target_hex"], 16)
+                if vector["anchor_height"] is None:
+                    blocks = history(9, 1000, 400, target)
+                else:
+                    blocks = history(
+                        vector["parent_height"],
+                        vector["parent_timestamp"],
+                        vector["anchor_timestamp"],
+                        target,
+                    )
+                actual = calculate_next_target(vector["candidate_height"], blocks)
+                self.assertEqual(f"{actual:064x}", vector["expected_target_hex"])
+
+    def test_parent_target_above_pow_limit_rejected(self):
+        blocks = history(9, 1000, 400, POW_LIMIT)
+        blocks[-1]["target"] = POW_LIMIT
+        with self.assertRaises(ValueError):
+            calculate_next_target(10, blocks, pow_limit=POW_LIMIT // 2)
 
     def test_timestamp_bool_and_negative_rejected(self):
         for stamp in (True, -1):
