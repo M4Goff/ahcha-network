@@ -101,7 +101,7 @@ class SQLiteBlockStore:
 
         if not chain.is_valid():
             raise ValueError("cannot persist an invalid chain")
-        with self._connect() as connection:
+        with self._connection() as connection:
             existing = connection.execute(
                 "SELECT COUNT(*) FROM blocks"
             ).fetchone()[0]
@@ -139,7 +139,7 @@ class SQLiteBlockStore:
             raise ValueError("block hash does not match block contents")
         if not meets_difficulty(block.block_hash, block.difficulty):
             raise ValueError("block does not meet its proof-of-work target")
-        with self._connect() as connection:
+        with self._connection() as connection:
             metadata = dict(connection.execute(
                 "SELECT key, value FROM metadata"
             ).fetchall())
@@ -166,7 +166,7 @@ class SQLiteBlockStore:
         """Load blocks in height order, rejecting gaps and malformed records."""
         from ahcha_node import calculate_hash
 
-        with self._connect() as connection:
+        with self._connection() as connection:
             metadata = dict(connection.execute(
                 "SELECT key, value FROM metadata"
             ).fetchall())
