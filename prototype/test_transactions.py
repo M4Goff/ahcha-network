@@ -2,7 +2,7 @@ import unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from transactions import OutPoint, Transaction, TxInput, TxOutput, UTXOLedger, public_key_hex
+from transactions import CoinbaseTransaction, OutPoint, Transaction, TxInput, TxOutput, UTXOLedger, public_key_hex
 
 
 class TransactionTests(unittest.TestCase):
@@ -100,6 +100,53 @@ class TransactionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ledger.apply(signed)
         self.assertEqual(ledger.utxos, initial)
+
+
+    def test_coinbase_creates_spendable_utxos(self):
+        ledger = UTXOLedger()
+        coinbase = CoinbaseTransaction(
+            1, (TxOutput(public_key_hex(self.alice), 60),
+                TxOutput(public_key_hex(self.bob), 40))
+        )
+        subsidy, fees = ledger.apply_coinbase(coinbase, subsidy_limit=100)
+        self.assertEqual((subsidy, fees), (100, 0))
+        self.assertEqual(ledger.balance(public_key_hex(self.alice)), 60)
+        self.assertEqual(ledger.balance(public_key_hex(self.bob)), 40)
+        self.assertEqual(len(ledger.utxos), 2)
+
+    def test_coinbase_separates_existing_fees_from_new_subsidy(self):
+        ledger = UTXOLedger()
+        coinbase = CoinbaseTransaction(
+            2, (TxOutput(public_key_hex(self.alice), 115),)
+        )
+        subsidy, fees = ledger.apply_coinbase(
+            coinbase, subsidy_limit=100, available_fees=15
+        )
+        self.assertEqual((subsidy, fees), (100, 15))
+
+    def test_coinbase_cannot_create_more_than_subsidy_and_fees(self):
+        ledger = UTXOLedger()
+        coinbase = CoinbaseTransaction(
+            1, (TxOutput(public_key_hex(self.alice), 116),)
+        )
+        with self.assertRaises(ValueError):
+            ledger.apply_coinbase(coinbase, subsidy_limit=100, available_fees=15)
+        self.assertEqual(ledger.utxos, {})
+
+    def test_coinbase_cannot_be_applied_twice(self):
+        ledger = UTXOLedger()
+        coinbase = CoinbaseTransaction(
+            1, (TxOutput(public_key_hex(self.alice), 50),)
+        )
+        ledger.apply_coinbase(coinbase, subsidy_limit=50)
+        with self.assertRaises(ValueError):
+            ledger.apply_coinbase(coinbase, subsidy_limit=50)
+
+    def test_coinbase_requires_valid_height_and_outputs(self):
+        with self.assertRaises(ValueError):
+            CoinbaseTransaction(0, (TxOutput(public_key_hex(self.alice), 1),))
+        with self.assertRaises(ValueError):
+            CoinbaseTransaction(1, ())
 
     def test_modified_output_invalidates_signature(self):
         ledger = UTXOLedger(self.initial)
