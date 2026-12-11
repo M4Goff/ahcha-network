@@ -50,6 +50,21 @@ def meets_difficulty(block_hash: str, difficulty: int) -> bool:
     return block_hash.startswith("0" * difficulty)
 
 
+def issuance_amount(data: tuple[dict[str, Any], ...]) -> int:
+    """Return this block's issuance in atomic units; reject malformed entries."""
+    records = [item for item in data if item.get("type") == "issuance"]
+    if len(records) > 1:
+        raise ValueError("A block may contain at most one issuance record")
+    if not records:
+        return 0
+    record = records[0]
+    amount = record.get("amount_units")
+    if (not isinstance(amount, int) or isinstance(amount, bool)
+            or amount <= 0):
+        raise ValueError("issuance amount_units must be a positive integer")
+    return amount
+
+
 def mine_block(
     *,
     height: int,
@@ -88,10 +103,19 @@ def mine_block(
 
 
 class Chain:
-    def __init__(self, difficulty: int = 2) -> None:
+    def __init__(
+        self, difficulty: int = 2, max_supply_units: int | None = None
+    ) -> None:
         if not 0 <= difficulty <= 6:
             raise ValueError("Prototype difficulty must be between 0 and 6")
+        if max_supply_units is not None and (
+            not isinstance(max_supply_units, int)
+            or isinstance(max_supply_units, bool)
+            or max_supply_units <= 0
+        ):
+            raise ValueError("max_supply_units must be a positive integer")
         self.difficulty = difficulty
+        self.max_supply_units = max_supply_units
         self.blocks: list[Block] = []
         genesis = mine_block(
             height=0,
@@ -115,11 +139,15 @@ class Chain:
             timestamp=timestamp,
         )
         self.blocks.append(block)
+        if not self.is_valid():
+            self.blocks.pop()
+            raise ValueError("Block violates chain or issuance rules")
         return block
 
     def is_valid(self) -> bool:
         if not self.blocks:
             return False
+        total_issued = 0
         for index, block in enumerate(self.blocks):
             if block.height != index:
                 return False
@@ -132,10 +160,23 @@ class Chain:
             if index == 0:
                 if block.previous_hash != "0" * 64:
                     return False
+                if any(item.get("type") == "issuance" for item in block.data):
+                    return False
             else:
                 previous = self.blocks[index - 1]
                 if block.previous_hash != previous.block_hash:
                     return False
                 if block.timestamp < previous.timestamp:
+                    return False
+            try:
+                amount = issuance_amount(block.data)
+            except (AttributeError, TypeError, ValueError):
+                return False
+            if amount:
+                # Issuance is forbidden until this chain has an explicit cap.
+                if self.max_supply_units is None:
+                    return False
+                total_issued += amount
+                if total_issued > self.max_supply_units:
                     return False
         return True
