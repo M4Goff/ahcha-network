@@ -79,6 +79,8 @@ def calculate_next_target(
     if parent_height != candidate_height - 1:
         raise ValueError("parent height does not match candidate height")
     validate_target(parent_target)
+    if parent_target > pow_limit:
+        raise ValueError("parent target exceeds the configured proof-of-work limit")
     _validate_timestamp(parent_timestamp)
 
     if (candidate_height - 1) % RETARGET_INTERVAL != 0:
