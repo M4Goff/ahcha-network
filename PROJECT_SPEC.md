@@ -202,7 +202,7 @@ The comparison tests verify the exact integer target outputs and timestamp seque
 
 ### Retarget window and hashrate-shock experiment (analysis-only)
 
-Added `prototype/pow_retarget_experiments.py` and shared deterministic fixtures in `consensus/pow_retarget_experiment_vectors.json`. The model compares 10- and 20-block windows, abrupt 2x hashrate drops and increases (represented by explicit deterministic block intervals), a 3,600-second single gap, and a separate per-period target-movement cap. All calculations use integer arithmetic and floor division.
+Added `prototype/pow_retarget_experiments.py` and shared deterministic fixtures in `consensus/pow_retarget_experiment_vectors.json`. The model compares 10-, 20-, and 40-block windows over common observation horizons, abrupt 2x hashrate drops and increases (represented by explicit deterministic block intervals), a 3,600-second single gap, and a separate per-period target-movement cap. All calculations use integer arithmetic and floor division.
 
 The experiment separates two controls: (1) elapsed-time clamp relative to the window target timespan, and (2) maximum target movement relative to the parent target. The fixture set uses a provisional 4x elapsed clamp and a 2x per-period target movement cap. A 20-block window responds more slowly than a 10-block window; this reduces sensitivity to one short noisy interval but delays recovery after a hashrate shock. A long gap is not rejected: elapsed time is bounded by the clamp and target movement cap. This avoids the known failure mode of an MTP-relative per-block timestamp ceiling rejecting an otherwise plausible long-gap block, but it does not solve timestamp manipulation.
 
