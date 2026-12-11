@@ -65,6 +65,12 @@ A structurally valid block record is not necessarily a valid block. Receivers mu
 
 Payload schemas beyond the initial hello, maximum batch counts, peer scoring, authentication, and rate limits must be specified before a socket server is exposed to untrusted peers. A received block announcement is never trusted merely because its frame is valid.
 
+## Local TCP transport milestone
+
+`prototype/peer_transport.py` now provides a minimal one-connection-at-a-time TCP hello exchange. The listener binds to `127.0.0.1` by default, accepts one connection per `serve_once()` call, applies a socket timeout, checks the network identifier and genesis hash, replies with its own hello, and closes the connection. The client performs the reciprocal identity check.
+
+This is intended only for local development and controlled experiments. It is unencrypted, has no cryptographic peer authentication, has no persistent session, and does not yet exchange blocks or transactions. Do not bind it to a public interface.
+
 ## Security requirements before public networking
 
 - Authenticate the intended network using an explicit network identifier and handshake rules.
