@@ -115,23 +115,27 @@ class SecurePeerConnection:
         self._channel = channel
         self.remote_identity = remote_identity
         self._closed = False
+        self._send_lock = threading.Lock()
+        self._receive_lock = threading.Lock()
 
     def send(self, plaintext: bytes) -> None:
         if self._closed:
             raise ConnectionError("secure peer connection is closed")
         if not isinstance(plaintext, bytes) or len(plaintext) > MAX_PLAINTEXT_BYTES:
             raise ValueError("plaintext must be bytes within the 1 MiB limit")
-        record = self._channel.seal(plaintext)
-        _send_frame(self._stream, record, MAX_PLAINTEXT_BYTES + _RECORD_OVERHEAD)
+        with self._send_lock:
+            record = self._channel.seal(plaintext)
+            _send_frame(self._stream, record, MAX_PLAINTEXT_BYTES + _RECORD_OVERHEAD)
 
     def receive(self) -> bytes:
         if self._closed:
             raise ConnectionError("secure peer connection is closed")
-        record = _receive_frame(self._stream, MAX_PLAINTEXT_BYTES + _RECORD_OVERHEAD)
-        plaintext = self._channel.open(record)
-        if len(plaintext) > MAX_PLAINTEXT_BYTES:
-            raise ValueError("decrypted message exceeds the 1 MiB limit")
-        return plaintext
+        with self._receive_lock:
+            record = _receive_frame(self._stream, MAX_PLAINTEXT_BYTES + _RECORD_OVERHEAD)
+            plaintext = self._channel.open(record)
+            if len(plaintext) > MAX_PLAINTEXT_BYTES:
+                raise ValueError("decrypted message exceeds the 1 MiB limit")
+            return plaintext
 
     def set_timeout(self, timeout: float) -> None:
         if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
