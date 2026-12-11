@@ -40,7 +40,13 @@ class RetargetExperimentTests(unittest.TestCase):
                 max_target_change_factor=2,
             )
             targets[window] = history[-1]["target"]
+        history_40 = simulate_explicit_intervals(
+            base_target=base, intervals=[60] * 10 + [120] * 50,
+            window=40, max_target_change_factor=2,
+        )
+        targets[40] = history_40[-1]["target"]
         self.assertGreater(targets[10], targets[20])
+        self.assertGreater(targets[20], targets[40])
 
     def test_per_period_change_cap_limits_fourfold_raw_adjustment(self):
         base = POW_LIMIT // 16
