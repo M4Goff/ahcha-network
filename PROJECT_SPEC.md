@@ -106,3 +106,8 @@ No unresolved choice should silently become a consensus rule merely because it a
 ### Peer identity implementation note (working prototype)
 
 The repository now contains Ed25519 peer identity and challenge-response primitives in `prototype/peer_auth.py`, with tests in `prototype/test_peer_auth.py`. Proofs are domain-separated and bind a fresh 256-bit challenge to the configured network ID, genesis hash, prover key, and verifier key. Independent challenges in both directions are required for mutual authentication. A bounded in-memory replay guard is provided. This does not yet integrate authentication into the TCP transport, establish encryption/session keys, define peer trust or admission, or make the network production-ready. The existing TCP hello transport remains unauthenticated and loopback-only. Public networking remains prohibited pending integration, adversarial testing, and independent review.
+
+
+### Authenticated key agreement and encrypted-channel prototype
+
+Added transport-agnostic primitives in `prototype/secure_transport.py`: fresh ephemeral X25519 keys, a canonical transcript binding network/genesis identity, both Ed25519 peer identities, both ephemeral keys and fresh nonces, Ed25519 transcript signatures from both sides, HKDF-SHA256 directional key derivation, and ordered ChaCha20-Poly1305 record protection. Tests are in `prototype/test_secure_transport.py`. These primitives are not yet integrated into the TCP transport. A trusted peer pinning/admission mechanism, complete network handshake state machine, bounded encrypted framing, timeout handling, rekeying, fuzzing, and independent security review remain required before any public-network deployment.
