@@ -130,6 +130,42 @@ class ChainManagerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "storage limit"):
             limited.add_block(side2)
 
+    def test_rejects_reorganization_beyond_local_safety_limit(self):
+        limited = ChainManager(
+            Chain(difficulty=0),
+            max_retained_blocks=100,
+            max_reorg_depth=1,
+        )
+        genesis = limited.chain.tip
+        main_first = self.branch_block(genesis, "main-first", 2)
+        limited.add_block(main_first)
+        main_second = self.branch_block(main_first, "main-second", 3)
+        limited.add_block(main_second)
+
+        side_first = None
+        for index in range(100):
+            candidate = self.branch_block(genesis, f"side-first-{index}", 2)
+            if candidate.block_hash < main_first.block_hash:
+                side_first = candidate
+                break
+        self.assertIsNotNone(side_first)
+        limited.add_block(side_first)
+
+        side_second = None
+        for index in range(100):
+            candidate = self.branch_block(side_first, f"side-second-{index}", 3)
+            if candidate.block_hash < main_second.block_hash:
+                side_second = candidate
+                break
+        self.assertIsNotNone(side_second)
+        limited.add_block(side_second)
+
+        side_third = self.branch_block(side_second, "side-third", 4)
+        with self.assertRaisesRegex(ValueError, "safety limit"):
+            limited.add_block(side_third)
+        self.assertEqual(limited.chain.tip.block_hash, main_second.block_hash)
+        self.assertIsNone(limited.get_block(side_third.block_hash))
+
     def test_locator_and_block_range_follow_active_chain(self):
         self.add_active("a", 2)
         self.add_active("b", 3)
