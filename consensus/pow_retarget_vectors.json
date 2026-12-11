@@ -1,0 +1,56 @@
+{
+  "format": "ahcha-pow-retarget-v1-draft",
+  "note": "Provisional deterministic vectors. Not yet activated in block consensus.",
+  "parameters": {
+    "pow_bits": 256,
+    "target_spacing_seconds": 60,
+    "retarget_interval": 10,
+    "target_timespan_seconds": 600,
+    "min_timespan_seconds": 150,
+    "max_timespan_seconds": 2400,
+    "first_retarget_candidate_height": 11,
+    "rounding": "floor_integer_division"
+  },
+  "vectors": [
+    {
+      "name": "non_boundary_keeps_target",
+      "candidate_height": 10,
+      "parent_height": 9,
+      "parent_timestamp": 1000,
+      "anchor_height": null,
+      "anchor_timestamp": null,
+      "parent_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "exact_target_timespan",
+      "candidate_height": 11,
+      "parent_height": 10,
+      "parent_timestamp": 1000,
+      "anchor_height": 0,
+      "anchor_timestamp": 400,
+      "parent_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "minimum_clamped_timespan",
+      "candidate_height": 11,
+      "parent_height": 10,
+      "parent_timestamp": 1000,
+      "anchor_height": 0,
+      "anchor_timestamp": 999,
+      "parent_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected_target_hex": "03ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "maximum_clamped_timespan",
+      "candidate_height": 11,
+      "parent_height": 10,
+      "parent_timestamp": 4000,
+      "anchor_height": 0,
+      "anchor_timestamp": 0,
+      "parent_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected_target_hex": "3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc"
+    }
+  ]
+}
