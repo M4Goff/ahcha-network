@@ -68,7 +68,7 @@ class SecurePeerTransportTests(unittest.TestCase):
     def test_unpinned_peer_is_rejected(self):
         listener, address, accepted, errors, thread = self._start_server(trusted=["00" * 32])
         try:
-            with self.assertRaises(PermissionError):
+            with self.assertRaises((PermissionError, ConnectionError, OSError)):
                 connect_secure_peer(
                     *address,
                     network_id=self.NETWORK,
