@@ -133,6 +133,13 @@ class SecurePeerConnection:
             raise ValueError("decrypted message exceeds the 1 MiB limit")
         return plaintext
 
+    def set_timeout(self, timeout: float) -> None:
+        if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+            raise ValueError("connection timeout must be positive")
+        if self._closed:
+            raise ConnectionError("secure peer connection is closed")
+        self._stream.settimeout(float(timeout))
+
     def close(self) -> None:
         if not self._closed:
             self._closed = True
