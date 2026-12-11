@@ -110,6 +110,20 @@ class NumericPowTests(unittest.TestCase):
                 actual = calculate_next_target(vector["candidate_height"], blocks)
                 self.assertEqual(f"{actual:064x}", vector["expected_target_hex"])
 
+        for vector in vectors["hash_vectors"]:
+            with self.subTest(vector=vector["name"]):
+                self.assertEqual(
+                    hash_meets_target(vector["hash_hex"], int(vector["target_hex"], 16)),
+                    vector["valid"],
+                )
+
+        for vector in vectors["work_vectors"]:
+            with self.subTest(vector=vector["name"]):
+                self.assertEqual(
+                    str(block_work(int(vector["target_hex"], 16))),
+                    vector["expected_work"],
+                )
+
     def test_parent_target_above_pow_limit_rejected(self):
         blocks = history(9, 1000, 400, POW_LIMIT)
         blocks[-1]["target"] = POW_LIMIT
