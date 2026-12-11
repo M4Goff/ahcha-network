@@ -1,6 +1,6 @@
 # AHCHA-NETWORK — Project Specification
 
-**Version:** 0.1 (working draft)  
+**Version:** 0.2 (working draft)  
 **Status:** Prototype stage  
 **Ecosystem:** AHCHA  
 **Currency:** ALAP  
@@ -49,7 +49,21 @@ The intended full node will independently validate transactions and blocks. Plan
 
 The prototype experiments with deterministic block hashing and chain-link validation. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It now verifies input ownership with Ed25519 signatures using the Python `cryptography` library. It still does not define user-facing addresses or decimal places, implement coinbase issuance, persist ledger state, or enforce the supply cap. The UTXO choice and signature integration are research models, not finalized protocol decisions.
 
-## 5. Security principles
+## 5. Wallet and identity direction (product-level, non-consensus)
+
+The current product direction for an AHCHA-compatible wallet is:
+
+- Product/ecosystem name: AHCHA; currency: ALAP (Ⱥ).
+- Prefer integration with an established third-party wallet before committing to a separate AHCHA mobile application.
+- Self-custody is required: private keys remain under the user's control and are never uploaded to an AHCHA server.
+- The preferred user-facing login experience is phone number plus password, with device biometrics for convenient local unlocking. This is an application-account layer, not a blockchain authentication rule; a phone number or password must never authorize spending by itself.
+- A human-readable username is the preferred payment identifier. It must resolve to a cryptographic destination address; it is not itself a private key or a replacement for an on-chain address.
+- Recovery phrase length is user-selectable: 12 or 24 words, using a reviewed standard and secure local key derivation rather than a custom scheme.
+- These are product requirements only. They do not define consensus, transaction encoding, address encoding, username registration, or a recovery protocol.
+
+Wallet integration must wait until the node API, transaction format, address scheme, key derivation, and signing requirements are stable. If no suitable existing wallet can support the final protocol and key model, a dedicated AHCHA wallet may be considered later.
+
+## 6. Security principles
 
 - Use established cryptographic libraries; do not invent cryptographic primitives.
 - Treat all peer and user input as untrusted.
@@ -57,7 +71,7 @@ The prototype experiments with deterministic block hashing and chain-link valida
 - Require reproducible tests and independent review before any value-bearing deployment.
 - Never describe the prototype as secure, decentralized, or production-ready.
 
-## 6. Development roadmap
+## 7. Development roadmap
 
 1. **Specification:** settle transaction model, addresses, monetary issuance, consensus, and network protocol.
 2. **Core prototype:** block hashing, validation, deterministic serialization, and automated tests.
@@ -65,15 +79,15 @@ The prototype experiments with deterministic block hashing and chain-link valida
 4. **Local multi-node testnet:** peer communication, propagation, synchronization, and fork handling.
 5. **Public testnet:** adversarial testing, monitoring, and independent security review.
 6. **Mainnet decision:** only after stable rules, audits, and operational readiness.
-7. **Android wallet:** after the node API and key-management design are stable.
+7. **Wallet integration:** first evaluate integration with established wallets after the node API, address format, and key-management design are stable; build a dedicated AHCHA wallet only if integration is impractical.
 
-## 7. Explicitly unresolved decisions
+## 8. Explicitly unresolved decisions
 
 - Final PoW algorithm and consensus parameters.
 - Exact reward curve and mining allocation mechanics.
 - Distribution of the preliminary 20,000,000 Ⱥ allocation.
-- Transaction model and signature scheme.
-- Address format and serialization.
+- Final transaction model and signature scheme (the current UTXO/Ed25519 implementation remains experimental).
+- On-chain address format and serialization; username-to-address resolution and registration rules.
 - Difficulty adjustment formula.
 - Node implementation language and supported platforms.
 - Governance, upgrades, and launch procedures.
