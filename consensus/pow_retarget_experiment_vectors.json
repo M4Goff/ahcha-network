@@ -291,12 +291,15 @@
         240,
         240,
         240,
+        240,
         240
       ],
       "min_elapsed_factor": 4,
       "max_elapsed_factor": 4,
       "max_target_change_factor": 2,
-      "expected_targets": {}
+      "expected_targets": {
+        "11": "1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
+      }
     }
   ]
 }
