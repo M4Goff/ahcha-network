@@ -2,6 +2,8 @@ import json
 import struct
 import unittest
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from network import (
     MAX_MESSAGE_BYTES,
     PROTOCOL_VERSION,
@@ -13,6 +15,7 @@ from network import (
     make_hello_payload,
     validate_hello_payload,
 )
+from transactions import OutPoint, Transaction, TxInput, TxOutput, public_key_hex
 
 
 class FakeSocket:
@@ -126,6 +129,26 @@ class PeerMessageTests(unittest.TestCase):
         block["height"] = True
         with self.assertRaises(ValueError):
             make_message("new_block", "r1", {"block": block})
+
+    def test_transaction_relay_schema_accepts_signed_record_and_rejects_malformed(self):
+        owner = Ed25519PrivateKey.generate()
+        recipient = Ed25519PrivateKey.generate()
+        tx = Transaction(
+            (TxInput(OutPoint("a" * 64, 0)),),
+            (TxOutput(public_key_hex(recipient), 1),),
+        ).sign_input(0, owner)
+        record = tx.to_record()
+        message = make_message("tx_relay", "tx1", {"transaction": record})
+        self.assertEqual(message["message_type"], "tx_relay")
+        self.assertEqual(
+            make_message("get_transactions", "tx2", {"txids": [tx.txid]})["message_type"],
+            "get_transactions",
+        )
+        malformed = dict(record)
+        malformed["inputs"] = [{"txid": "a" * 64, "output_index": 0,
+                                "public_key": "bad", "signature": "bad"}]
+        with self.assertRaises(ValueError):
+            make_message("tx_relay", "tx3", {"transaction": malformed})
 
     def test_peer_message_schemas_reject_extra_fields(self):
         with self.assertRaises(ValueError):
