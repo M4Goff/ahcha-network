@@ -22,6 +22,8 @@ class ChainUpdate:
     old_tip: str
     new_tip: str
     reorg_depth: int
+    disconnected_blocks: tuple[Block, ...] = ()
+    connected_blocks: tuple[Block, ...] = ()
 
 
 class ChainManager:
@@ -166,6 +168,8 @@ class ChainManager:
             default=-1,
         )
         reorg_depth = old_chain.tip.height - fork_height
+        disconnected = tuple(old_chain.blocks[fork_height + 1:])
+        connected = tuple(candidate.blocks[fork_height + 1:])
         if reorg_depth > self.max_reorg_depth:
             del self._blocks[block.block_hash]
             raise ValueError("candidate requires a reorganization beyond local safety limit")
@@ -177,6 +181,8 @@ class ChainManager:
             old_tip=old_tip,
             new_tip=candidate.tip.block_hash,
             reorg_depth=reorg_depth,
+            disconnected_blocks=disconnected,
+            connected_blocks=connected,
         )
 
     def get_block(self, block_hash: str) -> Block | None:
