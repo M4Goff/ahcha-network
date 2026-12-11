@@ -147,7 +147,14 @@ class SecureProtocolSession:
     def request_id(self) -> str:
         return secrets.token_hex(16)
 
-    def handle_once(self, chain: Any, transaction_pool: Any = None) -> dict[str, Any]:
+    def handle_once(
+        self,
+        chain: Any,
+        transaction_pool: Any = None,
+        *,
+        on_block: Any = None,
+        on_transaction: Any = None,
+    ) -> dict[str, Any]:
         """Handle one supported request and return the response envelope."""
         request = self.receive()
         kind = request["message_type"]
@@ -188,9 +195,13 @@ class SecureProtocolSession:
                 status = "accepted" if update.accepted else "duplicate"
                 if update.active_chain_changed and transaction_pool is not None:
                     transaction_pool.reconcile(manager.active_chain)
+                if update.accepted and on_block is not None:
+                    on_block(payload["block"])
             else:
                 appended = append_validated_block(chain, payload["block"])
                 status = "accepted" if appended else "duplicate"
+                if appended and on_block is not None:
+                    on_block(payload["block"])
             response = make_message(
                 "block_ack", request_id,
                 {"block_hash": payload["block"]["block_hash"], "status": status},
@@ -199,6 +210,8 @@ class SecureProtocolSession:
             if transaction_pool is None:
                 raise ValueError("transaction relay requires a configured transaction pool")
             status = transaction_pool.add_record(active_chain, payload["transaction"])
+            if status == "accepted" and on_transaction is not None:
+                on_transaction(payload["transaction"])
             response = make_message(
                 "tx_ack", request_id,
                 {"txid": payload["transaction"]["txid"], "status": status},
@@ -210,6 +223,12 @@ class SecureProtocolSession:
             response = make_message(
                 "transactions", request_id, {"transactions": records}
             )
+        elif kind in {
+            "pong", "headers", "blocks", "peers", "block_ack",
+            "transactions", "tx_ack",
+        }:
+            # Responses are consumed by the connection owner; they do not receive replies.
+            return request
         else:
             raise ValueError(f"message type is not a supported request: {kind}")
 
