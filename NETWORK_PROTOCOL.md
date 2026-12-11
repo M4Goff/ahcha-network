@@ -83,3 +83,15 @@ This is intended only for local development and controlled experiments. It is un
 ## Implementation status
 
 `prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, socket-like send/receive helpers, strict validation of the initial hello identity fields, and bounded schemas for peer lists, liveness checks, header/block requests, and block announcements. It is deliberately transport-light and is not yet a running peer-to-peer node.
+
+## Cryptographic peer identity milestone (implemented primitives; transport integration pending)
+
+The prototype now includes `prototype/peer_auth.py`, using the established Ed25519 implementation from the existing `cryptography` dependency:
+
+- Each node can generate a 32-byte Ed25519 private key and a 32-byte public identity. The private key is not included in the public identity object or any wire payload.
+- A peer fingerprint is SHA-256 over the raw public key and is suitable as a compact display/pinning identifier; it is not a certificate or proof of real-world operator identity.
+- A verifier creates a fresh 256-bit random challenge. The prover signs a domain-separated transcript that binds the challenge to the network ID, genesis hash, prover public key, and verifier public key.
+- The verifier checks the Ed25519 signature against the expected peer public key. Both directions must perform independent challenge-response exchanges to establish mutual authentication.
+- A bounded in-memory `ReplayGuard` rejects reuse of recent challenges. Session code must consume each challenge exactly once and define safe persistence/eviction behavior across reconnects.
+
+These are cryptographic primitives and unit tests, not yet an authenticated TCP handshake. The current `peer_transport.py` still performs only the unauthenticated hello exchange. Do not expose it to untrusted networks or treat a self-presented public key as a trusted peer: a deployment needs an out-of-band trust/pinning or reviewed peer-admission policy, integration of both challenge directions into the live session, strict handshake timeouts, and independent security review. Authentication does not encrypt traffic; authenticated encryption and session-key establishment remain a separate next milestone.
