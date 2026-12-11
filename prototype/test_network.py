@@ -10,6 +10,8 @@ from network import (
     make_message,
     receive_message,
     send_message,
+    make_hello_payload,
+    validate_hello_payload,
 )
 
 
@@ -32,6 +34,51 @@ class FakeSocket:
 class PeerMessageTests(unittest.TestCase):
     def setUp(self):
         self.message = make_message("ping", "req_123", {"nonce": 7})
+
+
+    def test_valid_hello_payload_and_network_identity(self):
+        payload = make_hello_payload(
+            "ahcha-testnet", "a" * 64, "0.1.0", ["headers", "blocks"]
+        )
+        self.assertEqual(
+            validate_hello_payload(
+                payload,
+                expected_network_id="ahcha-testnet",
+                expected_genesis_hash="a" * 64,
+            ),
+            payload,
+        )
+
+    def test_hello_rejects_wrong_network_or_genesis(self):
+        payload = make_hello_payload("ahcha-testnet", "a" * 64, "0.1.0")
+        with self.assertRaisesRegex(ValueError, "different network"):
+            validate_hello_payload(payload, expected_network_id="ahcha-mainnet")
+        with self.assertRaisesRegex(ValueError, "different genesis"):
+            validate_hello_payload(payload, expected_genesis_hash="b" * 64)
+
+    def test_hello_rejects_malformed_identity_fields(self):
+        valid = make_hello_payload("ahcha-testnet", "a" * 64, "0.1.0")
+        invalid_values = [
+            ("network_id", "AHCHA"),
+            ("network_id", "bad network"),
+            ("genesis_hash", "z" * 64),
+            ("genesis_hash", "a" * 63),
+            ("software_version", ""),
+            ("software_version", "x" * 33),
+            ("capabilities", ["headers", "headers"]),
+            ("capabilities", ["unknown"]),
+            ("capabilities", ["headers", 3]),
+            ("capabilities", ["headers"] * 4),
+        ]
+        for key, value in invalid_values:
+            payload = dict(valid, **{key: value})
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                validate_hello_payload(payload)
+
+    def test_hello_requires_exact_fields(self):
+        payload = make_hello_payload("ahcha-testnet", "a" * 64, "0.1.0")
+        with self.assertRaisesRegex(ValueError, "unexpected or missing"):
+            validate_hello_payload(dict(payload, extra="no"))
 
     def test_message_round_trip(self):
         frame = encode_message(self.message)
