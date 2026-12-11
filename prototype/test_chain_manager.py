@@ -54,6 +54,42 @@ class ChainManagerTests(unittest.TestCase):
         self.assertEqual(self.manager.chain.tip.block_hash, side_third.block_hash)
         self.assertTrue(self.manager.chain.is_valid())
 
+    def test_reorg_reports_detached_and_attached_blocks(self):
+        genesis = self.manager.chain.tip
+        candidate_a = self.branch_block(genesis, "main-choice-a", 2)
+        candidate_b = self.branch_block(genesis, "main-choice-b", 2)
+        main_first, side_first = sorted(
+            (candidate_a, candidate_b),
+            key=lambda block: block.block_hash,
+            reverse=True,
+        )
+        self.manager.add_block(main_first)
+        main_second = self.branch_block(main_first, "main-second", 3)
+        self.manager.add_block(main_second)
+        self.manager.add_block(side_first)
+
+        side_second = None
+        for index in range(100):
+            candidate = self.branch_block(side_first, f"side-second-{index}", 3)
+            if candidate.block_hash < main_second.block_hash:
+                side_second = candidate
+                break
+        self.assertIsNotNone(side_second)
+        self.manager.add_block(side_second)
+        side_third = self.branch_block(side_second, "side-third", 4)
+        update = self.manager.add_block(side_third)
+
+        self.assertTrue(update.active_chain_changed)
+        self.assertEqual(update.reorg_depth, 2)
+        self.assertEqual(
+            [block.block_hash for block in update.disconnected_blocks],
+            [main_first.block_hash, main_second.block_hash],
+        )
+        self.assertEqual(
+            [block.block_hash for block in update.connected_blocks],
+            [side_first.block_hash, side_second.block_hash, side_third.block_hash],
+        )
+
     def test_equal_work_uses_deterministic_tip_hash_tiebreak(self):
         genesis = self.manager.chain.tip
         first = self.branch_block(genesis, "a", 2)
