@@ -32,7 +32,7 @@ class RetargetExperimentTests(unittest.TestCase):
     def test_window_lengths_delay_response_but_reduce_single_window_noise(self):
         base = POW_LIMIT // 16
         # First 10 intervals are nominal; then 20 intervals are twice as long.
-        intervals = [60] * 10 + [120] * 20
+        intervals = [60] * 10 + [120] * 50
         targets = {}
         for window in (10, 20):
             history = simulate_explicit_intervals(
