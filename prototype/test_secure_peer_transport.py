@@ -112,6 +112,10 @@ class SecurePeerTransportTests(unittest.TestCase):
             server = accepted[0]
             client.send(b"authentic")
             record = server._channel.seal(b"other direction")
+            tampered = bytearray(record)
+            tampered[-1] ^= 1
+            with self.assertRaisesRegex(ValueError, "authentication"):
+                client._channel.open(bytes(tampered))
             self.assertEqual(client._channel.open(record), b"other direction")
             with self.assertRaisesRegex(ValueError, "sequence"):
                 client._channel.open(record)
@@ -138,6 +142,13 @@ class SecurePeerTransportTests(unittest.TestCase):
             if client:
                 client.close()
             listener.close()
+
+    def test_malformed_pin_is_rejected(self):
+        with self.assertRaises(ValueError):
+            SecurePeerListener(
+                network_id=self.NETWORK, genesis_hash=self.GENESIS,
+                identity_private_key=self.bob_private, trusted_peer_public_keys=["not-a-key"],
+            )
 
     def test_listener_requires_pins_and_valid_configuration(self):
         with self.assertRaises(ValueError):
