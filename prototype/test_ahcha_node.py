@@ -43,6 +43,44 @@ class ChainPrototypeTests(unittest.TestCase):
     def test_canonical_hash_is_stable(self):
         self.assertEqual(calculate_hash({"b": 2, "a": 1}), calculate_hash({"a": 1, "b": 2}))
 
+    def test_median_time_past_rejects_timestamp_not_above_prior_median(self):
+        chain = Chain(difficulty=0)
+        chain.add_demo_block([{"type": "note", "n": 1}], 2)
+        chain.add_demo_block([{"type": "note", "n": 2}], 1000)
+        invalid = mine_block(
+            height=3,
+            previous_hash=chain.tip.block_hash,
+            data=[{"type": "note", "n": 3}],
+            difficulty=0,
+            timestamp=2,
+        )
+        chain.blocks.append(invalid)
+        self.assertFalse(chain.is_valid())
+
+    def test_median_time_past_allows_timestamp_below_parent_when_above_median(self):
+        chain = Chain(difficulty=0)
+        chain.add_demo_block([{"type": "note", "n": 1}], 2)
+        chain.add_demo_block([{"type": "note", "n": 2}], 1000)
+        block = chain.add_demo_block([{"type": "note", "n": 3}], 3)
+        self.assertLess(block.timestamp, chain.blocks[-2].timestamp)
+        self.assertTrue(chain.is_valid())
+
+    def test_mining_rejects_invalid_timestamp_and_nonce(self):
+        for kwargs in (
+            {"timestamp": -1},
+            {"timestamp": True},
+            {"start_nonce": -1},
+            {"start_nonce": True},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                mine_block(
+                    height=1,
+                    previous_hash="0" * 64,
+                    data=[],
+                    difficulty=0,
+                    **kwargs,
+                )
+
     def test_invalid_difficulty_rejected(self):
         with self.assertRaises(ValueError):
             mine_block(height=0, previous_hash="0" * 64, data=[], difficulty=7)
