@@ -32,7 +32,7 @@ The prototype currently uses SHA-256 and a leading-zero hexadecimal target solel
 Current executable prototype rules:
 - Every block uses the chain's configured fixed hexadecimal leading-zero difficulty (currently limited to 0–6 for the mining helper).
 - Under this fixed target model, each non-genesis block contributes provisional work of `16 ** difficulty`; the chain manager selects the branch with greatest cumulative work and uses the lexicographically larger tip hash as a deterministic equal-work tie-break.
-- A block timestamp must be strictly greater than the median timestamp of up to the 11 immediately preceding blocks (median-time-past). This is deterministic during historical replay and does not require local wall-clock agreement.
+- A block timestamp must be a non-negative integer and strictly greater than the median timestamp of up to the 11 immediately preceding blocks (median-time-past). This is deterministic during historical replay and does not require local wall-clock agreement. Mining inputs also reject boolean/non-integer heights, difficulties, timestamps, and nonces, plus malformed previous hashes and block-data containers.
 - The current rule does not yet reject timestamps too far in the future at network admission. That is a separate contextual policy still to be specified.
 - Reward schedule and supply caps are configurable prototype parameters, not final ALAP monetary policy.
 
