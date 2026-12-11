@@ -1,8 +1,15 @@
+import hashlib
 import unittest
 from dataclasses import replace
 
-from ahcha_node import Chain, calculate_hash, mine_block
+from ahcha_node import Chain, calculate_hash, canonical_json, mine_block
 from mining_rewards import MiningRewardSchedule
+from transactions import CoinbaseTransaction, TxOutput
+
+
+def coinbase_record(height, amount, owner="a" * 64):
+    transaction = CoinbaseTransaction(height, (TxOutput(owner, amount),))
+    return transaction.to_record()
 
 
 class ChainPrototypeTests(unittest.TestCase):
@@ -102,7 +109,7 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
     def test_valid_coinbase_within_subsidy_is_accepted(self):
         chain = self.make_chain()
         block = chain.add_demo_block(
-            [{"type": "coinbase", "recipient": "test-recipient", "amount_units": 80}],
+            [coinbase_record(1, 80)],
             2,
         )
         self.assertEqual(block.height, 1)
@@ -117,49 +124,59 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
         chain = self.make_chain()
         with self.assertRaises(ValueError):
             chain.add_demo_block(
-                [{"type": "coinbase", "recipient": "alice", "amount_units": 101}],
+                [coinbase_record(1, 101)],
                 2,
             )
 
     def test_coinbase_cannot_exceed_remaining_mining_allocation(self):
         chain = self.make_chain()
         chain.add_demo_block(
-            [{"type": "coinbase", "recipient": "alice", "amount_units": 100}], 2
+            [coinbase_record(1, 100)], 2
         )
         chain.add_demo_block(
-            [{"type": "coinbase", "recipient": "bob", "amount_units": 100}], 3
+            [coinbase_record(2, 100, "b" * 64)], 3
         )
         with self.assertRaises(ValueError):
             chain.add_demo_block(
-                [{"type": "coinbase", "recipient": "carol", "amount_units": 51}], 4
+                [coinbase_record(3, 51, "c" * 64)], 4
             )
 
     def test_duplicate_coinbase_is_rejected(self):
         chain = self.make_chain()
         with self.assertRaises(ValueError):
             chain.add_demo_block([
-                {"type": "coinbase", "recipient": "alice", "amount_units": 1},
-                {"type": "coinbase", "recipient": "bob", "amount_units": 1},
+                coinbase_record(1, 1),
+                coinbase_record(1, 1, "b" * 64),
             ], 2)
 
-    def test_coinbase_requires_recipient_and_positive_integer_amount(self):
+    def test_coinbase_requires_valid_public_key_and_positive_outputs(self):
         invalid = (
-            {"type": "coinbase", "amount_units": 1},
-            {"type": "coinbase", "recipient": "", "amount_units": 1},
-            {"type": "coinbase", "recipient": "alice", "amount_units": 0},
-            {"type": "coinbase", "recipient": "alice", "amount_units": -1},
-            {"type": "coinbase", "recipient": "alice", "amount_units": True},
+            {"type": "coinbase", "height": 1, "outputs": []},
+            {"type": "coinbase", "height": 1, "outputs": [{"owner_public_key": "bad", "amount": 1}]},
+            {"type": "coinbase", "height": 1, "outputs": [{"owner_public_key": "a" * 64, "amount": True}]},
+            {"type": "coinbase", "height": 1, "outputs": [{"owner_public_key": "a" * 64, "amount": 0}]},
         )
+        chain = self.make_chain()
         for record in invalid:
             with self.subTest(record=record), self.assertRaises(ValueError):
-                self.make_chain().add_demo_block([record], 2)
+                chain.add_demo_block([record], 2)
+
+    def test_coinbase_height_and_transaction_id_are_bound_to_contents(self):
+        chain = self.make_chain()
+        record = coinbase_record(2, 10)
+        with self.assertRaises(ValueError):
+            chain.add_demo_block([record], 2)
+        record = coinbase_record(1, 10)
+        record["txid"] = "0" * 64
+        with self.assertRaises(ValueError):
+            chain.add_demo_block([record], 2)
 
     def test_genesis_cannot_contain_coinbase(self):
         chain = self.make_chain()
         genesis = chain.blocks[0]
         tampered = replace(
             genesis,
-            data=({"type": "coinbase", "recipient": "alice", "amount_units": 1},),
+            data=(coinbase_record(1, 1),),
         )
         tampered = replace(tampered, block_hash=calculate_hash(tampered.hash_payload()))
         chain.blocks[0] = tampered
@@ -174,13 +191,13 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
         schedule = MiningRewardSchedule(100, 2, 250)
         chain = Chain(difficulty=1, max_supply_units=250, reward_schedule=schedule)
         chain.add_demo_block(
-            [{"type": "coinbase", "recipient": "alice", "amount_units": 100}], 2
+            [coinbase_record(1, 100)], 2
         )
         chain.add_demo_block(
-            [{"type": "coinbase", "recipient": "bob", "amount_units": 100}], 3
+            [coinbase_record(2, 100, "b" * 64)], 3
         )
         chain.add_demo_block(
-            [{"type": "coinbase", "recipient": "carol", "amount_units": 50}], 4
+            [coinbase_record(3, 50, "c" * 64)], 4
         )
         self.assertTrue(chain.is_valid())
 
@@ -196,7 +213,7 @@ class CoinbaseConsensusPrototypeTests(unittest.TestCase):
         chain = Chain(difficulty=1, reward_schedule=self.schedule)
         with self.assertRaises(ValueError):
             chain.add_demo_block(
-                [{"type": "coinbase", "recipient": "alice", "amount_units": 1}], 2
+                [coinbase_record(1, 1)], 2
             )
 
 
