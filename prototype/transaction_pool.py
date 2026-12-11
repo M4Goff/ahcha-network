@@ -6,6 +6,7 @@ state. This pool is volatile and is not a durable transaction database.
 from __future__ import annotations
 
 from typing import Any
+import threading
 
 from ahcha_node import Chain, transaction_from_record
 
@@ -18,16 +19,19 @@ class TransactionPool:
             raise ValueError("transaction relay requires the experimental UTXO reward schedule")
         if not isinstance(max_transactions, int) or isinstance(max_transactions, bool) or max_transactions < 1:
             raise ValueError("max_transactions must be a positive integer")
+        self._lock = threading.RLock()
         self.max_transactions = max_transactions
         self._records: dict[str, dict[str, Any]] = {}
         self.reconcile(chain)
 
     def __len__(self) -> int:
-        return len(self._records)
+        with self._lock:
+            return len(self._records)
 
     @property
     def txids(self) -> tuple[str, ...]:
-        return tuple(self._records)
+        with self._lock:
+            return tuple(self._records)
 
     def _validated_overlay(self, chain: Chain, extra: dict[str, Any] | None = None) -> None:
         if not chain.is_valid():
@@ -40,6 +44,10 @@ class TransactionPool:
             ledger.apply(transaction_from_record(record))
 
     def add_record(self, chain: Chain, record: dict[str, Any]) -> str:
+        with self._lock:
+            return self._add_record_unlocked(chain, record)
+
+    def _add_record_unlocked(self, chain: Chain, record: dict[str, Any]) -> str:
         transaction = transaction_from_record(record)
         txid = transaction.txid
         if txid in self._records:
@@ -51,7 +59,8 @@ class TransactionPool:
         return "accepted"
 
     def get_records(self, txids: list[str]) -> list[dict[str, Any]]:
-        return [self._records[txid] for txid in txids if txid in self._records]
+        with self._lock:
+            return [self._records[txid] for txid in txids if txid in self._records]
 
     def select_for_block(self, chain: Chain, limit: int = 1_000) -> list[dict[str, Any]]:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1_000:
@@ -69,6 +78,10 @@ class TransactionPool:
         return selected
 
     def reconcile(self, chain: Chain) -> list[str]:
+        with self._lock:
+            return self._reconcile_unlocked(chain)
+
+    def _reconcile_unlocked(self, chain: Chain) -> list[str]:
         """Drop confirmed, conflicting, or otherwise invalid pending transactions."""
         if not chain.is_valid():
             raise ValueError("cannot reconcile against an invalid chain")
