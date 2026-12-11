@@ -173,3 +173,16 @@ The current provisional fork-choice calculation is only suitable for the existin
 The peer manager currently serves inbound requests over multiple authenticated sessions. Autonomous peer discovery, reconnection/backoff, outbound request multiplexing, periodic heartbeat scheduling, peer scoring, comprehensive rate limiting, and multi-hop transaction gossip are still missing. The transaction pool is volatile and experimental, not durable storage or a finalized fee market. Transactions detached by a chain reorganization are revalidated against the new active chain and returned to the pending pool only if still valid.
 
 CI recently ran the new synchronization and fork-choice tests successfully but reported one error in the transaction-pool test due to an incorrect test import. That import has been corrected in a subsequent commit; the corrected revision's CI run must be checked before claiming the full suite passes. A reproducible loopback encrypted-P2P load harness and CI smoke test now exist, but they do not constitute full capacity testing. Multi-machine sustained load testing, fuzzing, independent interoperability testing, and independent security review have not yet been completed. Public-network deployment and real-value use remain prohibited.
+
+
+### MTP timestamp-drift stress analysis (draft, not an activation rule)
+
+A deterministic stress model and shared vectors now exercise forward timestamp drift while every generated block remains strictly above the median timestamp of the previous up-to-11 blocks. The vectors cover timestamp advances of 60, 120, and 2,400 seconds per block over two retarget periods.
+
+The result is important: Median Time Past is a lower-bound ordering rule, not a forward-time bound. A sequence can satisfy MTP and still move timestamps forward by a large fixed amount. Under the current raw parent-minus-anchor retarget formula, the 120-second scenario increases the target by 2x at each retarget, and the 2,400-second scenario reaches the maximum 4x adjustment at each retarget. This is a deterministic synthetic demonstration of a consensus-design weakness, not an end-to-end mined-chain exploit.
+
+The new vectors are stored in `consensus/pow_timestamp_attack_vectors.json` and consumed by `prototype/test_pow_simulation.py`. They are analysis fixtures only. They do not add a timestamp upper bound, change the block validator, or activate numeric-target PoW.
+
+Do not assume that replacing raw endpoint timestamps with median timestamps automatically solves the problem: a steadily advancing sequence can also move rolling medians forward. Any candidate mitigation must be simulated over multiple retarget windows and checked against honest long block gaps, clock skew, reorganization behavior, and deterministic validation across independent nodes. A local-clock future-time admission limit may be useful as a separate relay policy, but it must not be confused with a deterministic historical consensus rule.
+
+The 10-block window and ¼x–4x clamp remain provisional. No numeric-target PoW or retarget rule is activated in the live block format. Next work is to compare candidate timestamp policies against both adversarial drift and honest stochastic block-time distributions, then publish exact cross-implementation vectors before any consensus integration.
