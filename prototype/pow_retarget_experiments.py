@@ -12,7 +12,7 @@ from pow_consensus import POW_LIMIT, validate_target
 
 def calculate_experimental_target(*, parent_target: int, elapsed_seconds: int,
                                   window: int, target_spacing: int = 60,
-                                  min_elapsed_factor: int = 1,
+                                  min_elapsed_factor: int = 4,
                                   max_elapsed_factor: int = 4,
                                   max_target_change_factor: int = 2) -> int:
     """Calculate one bounded retarget using an explicit elapsed-time window.
