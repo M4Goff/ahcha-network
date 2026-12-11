@@ -65,6 +65,37 @@ def simulate(*, blocks: int, base_target: int,
     return history
 
 
+def simulate_mtp_compliant_forward_drift(*, blocks: int, base_target: int,
+                                         timestamp_advance_per_block: int) -> list[dict[str, int]]:
+    """Model timestamps that obey MTP but drift forward without an upper bound.
+
+    This deliberately exposes the current draft's missing future-time rule.
+    It is a timestamp-policy stress test, not a mining-time or network model.
+    Every generated timestamp must be strictly greater than the median of the
+    previous up-to-11 timestamps. No local wall clock is consulted.
+    """
+    if not isinstance(blocks, int) or isinstance(blocks, bool) or blocks < 1:
+        raise ValueError("blocks must be a positive integer")
+    if (not isinstance(timestamp_advance_per_block, int)
+            or isinstance(timestamp_advance_per_block, bool)
+            or timestamp_advance_per_block < 1):
+        raise ValueError("timestamp_advance_per_block must be a positive integer")
+    if (not isinstance(base_target, int) or isinstance(base_target, bool)
+            or not 1 <= base_target <= POW_LIMIT):
+        raise ValueError("base_target must be a valid 256-bit target")
+
+    history = [{"height": 0, "timestamp": 0, "target": base_target}]
+    for height in range(1, blocks + 1):
+        prior_timestamps = sorted(item["timestamp"] for item in history[-11:])
+        median_time_past = prior_timestamps[len(prior_timestamps) // 2]
+        timestamp = history[-1]["timestamp"] + timestamp_advance_per_block
+        if timestamp <= median_time_past:
+            raise AssertionError("generated timestamp violates median-time-past")
+        target = calculate_next_target(height, history)
+        history.append({"height": height, "timestamp": timestamp, "target": target})
+    return history
+
+
 def summarize(history: list[dict[str, int]]) -> dict[str, int | str]:
     if len(history) < 2:
         raise ValueError("at least one mined block is required")
