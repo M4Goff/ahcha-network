@@ -1,6 +1,6 @@
 # AHCHA-NETWORK — Project Specification
 
-**Version:** 0.4 (working draft)  
+**Version:** 0.5 (working draft)  
 **Status:** Prototype stage  
 **Ecosystem:** AHCHA  
 **Currency:** ALAP  
@@ -49,7 +49,11 @@ The intended full node will independently validate transactions and blocks. Plan
 
 The prototype experiments with deterministic block hashing and chain-link validation. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It verifies input ownership with Ed25519 signatures using the Python `cryptography` library. A separate experimental `SupplyTracker` helper checks positive integer issuance amounts against an explicitly configured cap and rejects over-cap issuance without mutating its total. It is not connected to blocks, coinbase transactions, mining rewards, or consensus, so the network does not yet enforce the intended 100,000,000 Ⱥ cap.
 
-An experimental address codec now encodes 32-byte Ed25519 public keys with a one-byte address version and a Bech32m checksum. The human-readable prefix (HRP) must be supplied by the caller; no mainnet or testnet prefix has been selected. Decoding can enforce an expected HRP and supported versions. This codec is not yet integrated into transaction serialization, node validation, or a wallet, and is not a finalized address standard. The prototype still does not define ALAP decimal places, implement coinbase issuance, or persist ledger state. The UTXO choice, signature integration, and address format remain research models, not finalized protocol decisions.
+An experimental address codec encodes 32-byte Ed25519 public keys with a one-byte address version and a Bech32m checksum. The human-readable prefix (HRP) must be supplied by the caller; no mainnet or testnet prefix has been selected. Decoding can enforce an expected HRP and supported versions. This codec is not yet integrated into transaction serialization, node validation, or a wallet, and is not a finalized address standard.
+
+An experimental monetary conversion module now converts human-readable decimal amounts to integer atomic units and back using Python `Decimal`, avoiding binary floating-point arithmetic. Decimal precision is an explicit parameter, not a hardcoded network constant. An eight-decimal example is included only as a demonstration; ALAP's final decimal places remain undecided and are not a consensus rule. The module rejects excess fractional precision, non-finite or non-positive input amounts, invalid precision, and invalid atomic-unit values.
+
+The prototype still does not define ALAP decimal places, implement coinbase issuance, or persist ledger state. The UTXO choice, signature integration, address format, and amount scale remain research models, not finalized protocol decisions.
 
 ## 5. Wallet and identity direction (product-level, non-consensus)
 
@@ -87,7 +91,7 @@ Wallet integration must wait until the node API, transaction format, address sch
 
 - Final PoW algorithm and consensus parameters.
 - Exact reward curve and mining allocation mechanics.
-- Atomic-unit scale (decimal places) for ALAP; current prototypes use integer units without defining their conversion to Ⱥ.
+- Atomic-unit scale (decimal places) for ALAP; conversion helpers currently take precision as a parameter and do not select a protocol value.
 - Distribution of the preliminary 20,000,000 Ⱥ allocation.
 - Final transaction model and signature scheme (the current UTXO/Ed25519 implementation remains experimental).
 - Final on-chain address standard and network HRP/prefix; the current Bech32m codec is experimental.
@@ -96,4 +100,4 @@ Wallet integration must wait until the node API, transaction format, address sch
 - Node implementation language and supported platforms.
 - Governance, upgrades, and launch procedures.
 
-No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction, ledger, issuance, and address code is experimental, uses in-memory state where applicable, and must not be used to store or transfer real value.
+No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction, ledger, issuance, address, and monetary code is experimental, uses in-memory state where applicable, and must not be used to store or transfer real value.
