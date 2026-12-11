@@ -63,6 +63,10 @@ class TransactionPool:
             return [self._records[txid] for txid in txids if txid in self._records]
 
     def select_for_block(self, chain: Chain, limit: int = 1_000) -> list[dict[str, Any]]:
+        with self._lock:
+            return self._select_for_block_unlocked(chain, limit)
+
+    def _select_for_block_unlocked(self, chain: Chain, limit: int = 1_000) -> list[dict[str, Any]]:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1_000:
             raise ValueError("block transaction limit must be between 1 and 1000")
         selected = []
