@@ -89,6 +89,7 @@ def synchronize_from_peer(
     *,
     batch_size: int = 200,
     max_batches: int = 100,
+    transaction_pool: Any = None,
 ) -> int:
     """Download and fully validate the peer's active branch using block locators.
 
@@ -103,6 +104,7 @@ def synchronize_from_peer(
     if not isinstance(max_batches, int) or isinstance(max_batches, bool) or not 1 <= max_batches <= 100:
         raise ValueError("max_batches must be between 1 and 100")
 
+    old_tip = manager.active_chain.tip.block_hash
     accepted = 0
     for _ in range(max_batches):
         request_id = session.request_id()
@@ -115,12 +117,16 @@ def synchronize_from_peer(
             raise ValueError("peer returned an unexpected synchronization response")
         records = response["payload"]["headers"]
         if not records:
+            if transaction_pool is not None and manager.active_chain.tip.block_hash != old_tip:
+                transaction_pool.reconcile(manager.active_chain)
             return accepted
         for record in records:
             update = manager.add_block(block_from_record(record))
             if update.accepted:
                 accepted += 1
         if len(records) < batch_size:
+            if transaction_pool is not None and manager.active_chain.tip.block_hash != old_tip:
+                transaction_pool.reconcile(manager.active_chain)
             return accepted
     raise ValueError("synchronization exceeded the configured batch limit")
 
