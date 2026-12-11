@@ -140,7 +140,7 @@ The pool is not persistent and does not define a fee market, transaction replace
 
 `prototype/peer_session_manager.py` accepts multiple pinned authenticated peers and assigns each session a bounded worker thread. It enforces a configurable maximum peer count, rejects duplicate peer identities, applies an idle timeout, and closes sessions during shutdown. Outbound authenticated connections can be registered through the same manager.
 
-The manager serves inbound requests concurrently and rebroadcasts newly accepted blocks and transactions to other connected peers. It does not yet implement autonomous discovery, reconnect/backoff, a full-duplex request multiplexer, periodic heartbeat scheduling, peer reputation, or comprehensive per-peer bandwidth and CPU quotas. These gaps remain before production use.
+The manager serves inbound requests concurrently and rebroadcasts newly accepted blocks and transactions to other connected peers. Its outbound `connect_peer()` path can synchronize the active chain by locator before registering the session. It does not yet implement autonomous discovery, reconnect/backoff, a full-duplex request multiplexer, periodic heartbeat scheduling, peer reputation, or comprehensive per-peer bandwidth and CPU quotas. These gaps remain before production use.
 
 ## Security and verification status
 
