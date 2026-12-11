@@ -18,6 +18,7 @@ _CAPABILITIES = frozenset({"headers", "blocks", "block_relay"})
 _MESSAGE_TYPES = frozenset({
     "hello", "get_peers", "peers", "ping", "pong",
     "get_headers", "headers", "get_blocks", "blocks", "new_block", "block_ack",
+    "tx_relay", "get_transactions", "transactions", "tx_ack",
 })
 
 
@@ -235,6 +236,51 @@ def _validate_block_record(record: Any) -> None:
         raise ValueError("block data must be a list of objects")
 
 
+def _validate_transaction_record(record: Any) -> None:
+    if not isinstance(record, dict) or set(record) != {
+        "type", "inputs", "outputs", "txid"
+    }:
+        raise ValueError("transaction record has unexpected or missing fields")
+    if record["type"] != "transaction" or not _is_hash(record["txid"]):
+        raise ValueError("transaction record type or txid is invalid")
+    if not isinstance(record["inputs"], list) or not 1 <= len(record["inputs"]) <= 128:
+        raise ValueError("transaction must contain 1-128 inputs")
+    if not isinstance(record["outputs"], list) or not 1 <= len(record["outputs"]) <= 128:
+        raise ValueError("transaction must contain 1-128 outputs")
+    for item in record["inputs"]:
+        if not isinstance(item, dict) or set(item) != {
+            "txid", "output_index", "public_key", "signature"
+        }:
+            raise ValueError("transaction input has unexpected or missing fields")
+        if not _is_hash(item["txid"]):
+            raise ValueError("transaction input txid is invalid")
+        index = item["output_index"]
+        if not isinstance(index, int) or isinstance(index, bool) or index < 0:
+            raise ValueError("transaction output index is invalid")
+        if not isinstance(item["public_key"], str) or len(item["public_key"]) != 64:
+            raise ValueError("transaction input public key is invalid")
+        if not isinstance(item["signature"], str) or len(item["signature"]) != 128:
+            raise ValueError("transaction input signature is invalid")
+        for value in (item["public_key"], item["signature"]):
+            if any(char not in "0123456789abcdef" for char in value):
+                raise ValueError("transaction input key or signature is not lowercase hex")
+    for item in record["outputs"]:
+        if not isinstance(item, dict) or set(item) != {"owner_public_key", "amount"}:
+            raise ValueError("transaction output has unexpected or missing fields")
+        if not isinstance(item["owner_public_key"], str) or len(item["owner_public_key"]) != 64:
+            raise ValueError("transaction output public key is invalid")
+        if any(char not in "0123456789abcdef" for char in item["owner_public_key"]):
+            raise ValueError("transaction output public key is not lowercase hex")
+        amount = item["amount"]
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            raise ValueError("transaction output amount must be a positive integer")
+    try:
+        from transactions import transaction_from_record
+        transaction_from_record(record)
+    except (ImportError, TypeError, ValueError, KeyError) as exc:
+        raise ValueError("transaction record fails structural validation") from exc
+
+
 def _validate_payload(message_type: str, payload: dict[str, Any]) -> None:
     """Apply strict per-message payload schemas before a message is accepted."""
     if message_type == "hello":
@@ -300,6 +346,35 @@ def _validate_payload(message_type: str, payload: dict[str, Any]) -> None:
         if set(payload) != {"block"}:
             raise ValueError("new_block payload must contain exactly one block")
         _validate_block_record(payload["block"])
+        return
+    if message_type == "tx_relay":
+        if set(payload) != {"transaction"}:
+            raise ValueError("tx_relay payload must contain exactly one transaction")
+        _validate_transaction_record(payload["transaction"])
+        return
+    if message_type == "get_transactions":
+        txids = payload.get("txids")
+        if set(payload) != {"txids"} or not isinstance(txids, list):
+            raise ValueError("get_transactions payload must contain txids")
+        if not 1 <= len(txids) <= 32 or any(not _is_hash(item) for item in txids):
+            raise ValueError("transaction request must contain 1-32 valid txids")
+        return
+    if message_type == "transactions":
+        records = payload.get("transactions")
+        if set(payload) != {"transactions"} or not isinstance(records, list):
+            raise ValueError("transactions payload must contain a transactions list")
+        if len(records) > 32:
+            raise ValueError("transactions response exceeds the 32-transaction limit")
+        for record in records:
+            _validate_transaction_record(record)
+        return
+    if message_type == "tx_ack":
+        if set(payload) != {"txid", "status"}:
+            raise ValueError("tx_ack payload has unexpected or missing fields")
+        if not _is_hash(payload["txid"]):
+            raise ValueError("tx_ack txid must be a valid hash")
+        if payload["status"] not in ("accepted", "duplicate"):
+            raise ValueError("tx_ack status must be accepted or duplicate")
         return
     if message_type == "block_ack":
         if set(payload) != {"block_hash", "status"}:
