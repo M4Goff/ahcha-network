@@ -42,6 +42,14 @@ class Block:
         }
 
 
+def median_time_past(previous_blocks: list[Block] | tuple[Block, ...]) -> int:
+    """Median timestamp of up to the 11 immediately preceding blocks."""
+    if not previous_blocks:
+        raise ValueError("median time past requires at least one previous block")
+    timestamps = sorted(block.timestamp for block in previous_blocks[-11:])
+    return timestamps[len(timestamps) // 2]
+
+
 def calculate_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_json(payload)).hexdigest()
 
@@ -159,6 +167,12 @@ def mine_block(
     if not previous_hash:
         raise ValueError("Previous hash is required")
     stamp = int(time.time()) if timestamp is None else timestamp
+    if not isinstance(stamp, int) or isinstance(stamp, bool) or stamp < 0:
+        raise ValueError("timestamp must be a non-negative integer")
+    if not isinstance(start_nonce, int) or isinstance(start_nonce, bool) or start_nonce < 0:
+        raise ValueError("start_nonce must be a non-negative integer")
+    if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+        raise ValueError("block data must be a list of objects")
     frozen_data = tuple(data)
     nonce = start_nonce
     while True:
@@ -319,6 +333,10 @@ class Chain:
         ledger = UTXOLedger()
         seen_txids: set[str] = set()
         for index, block in enumerate(self.blocks):
+            for field in ("height", "timestamp", "nonce", "difficulty"):
+                value = getattr(block, field)
+                if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                    return False
             if block.height != index or block.difficulty != self.difficulty:
                 return False
             if calculate_hash(block.hash_payload()) != block.block_hash:
@@ -333,7 +351,9 @@ class Chain:
                     return False
                 continue
             previous = self.blocks[index - 1]
-            if block.previous_hash != previous.block_hash or block.timestamp < previous.timestamp:
+            if block.previous_hash != previous.block_hash:
+                return False
+            if block.timestamp <= median_time_past(self.blocks[:index]):
                 return False
             try:
                 if self.reward_schedule is None:
