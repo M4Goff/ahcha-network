@@ -1,1 +1,131 @@
-"\"\"\"Experimental AHCHA transaction model and in-memory UTXO ledger.\n\nThis research prototype uses Ed25519 signatures and a UTXO-style accounting\nmodel. It is NOT a finalized ALAP protocol and must not secure real value.\nAddresses, fees policy, issuance, persistent storage, and network consensus\nremain unspecified.\n\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass, replace\nimport hashlib\n\nfrom cryptography.exceptions import InvalidSignature\nfrom cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey\nfrom cryptography.hazmat.primitives.serialization import Encoding, PublicFormat\n\nfrom ahcha_node import canonical_json\n\n\ndef public_key_hex(private_key: Ed25519PrivateKey) -> str:\n    return private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()\n\n\n@dataclass(frozen=True, order=True)\nclass OutPoint:\n    txid: str\n    output_index: int\n\n    def __post_init__(self) -> None:\n        if len(self.txid) != 64 or any(c not in \"0123456789abcdef\" for c in self.txid):\n            raise ValueError(\"txid must be a 64-character lowercase hex hash\")\n        if self.output_index < 0:\n            raise ValueError(\"output_index cannot be negative\")\n\n\n@dataclass(frozen=True)\nclass TxInput:\n    previous_output: OutPoint\n    public_key: str = \"\"\n    signature: str = \"\"\n\n\n@dataclass(frozen=True)\nclass TxOutput:\n    owner_public_key: str\n    amount: int\n\n    def __post_init__(self) -> None:\n        if len(self.owner_public_key) != 64 or any(c not in \"0123456789abcdef\" for c in self.owner_public_key):\n            raise ValueError(\"owner_public_key must be a 32-byte Ed25519 public key in lowercase hex\")\n        if not isinstance(self.amount, int) or isinstance(self.amount, bool) or self.amount <= 0:\n            raise ValueError(\"amount must be a positive integer number of atomic units\")\n\n\n@dataclass(frozen=True)\nclass Transaction:\n    inputs: tuple[TxInput, ...]\n    outputs: tuple[TxOutput, ...]\n\n    def __post_init__(self) -> None:\n        if not self.inputs or not self.outputs:\n            raise ValueError(\"transaction must have at least one input and one output\")\n        points = [item.previous_output for item in self.inputs]\n        if len(points) != len(set(points)):\n            raise ValueError(\"transaction contains a duplicate input\")\n\n    def payload(self) -> dict:\n        return {\n            \"inputs\": [{\"txid\": i.previous_output.txid, \"output_index\": i.previous_output.output_index}\n                       for i in self.inputs],\n            \"outputs\": [{\"owner_public_key\": o.owner_public_key, \"amount\": o.amount}\n                        for o in self.outputs],\n        }\n\n    @property\n    def txid(self) -> str:\n        return hashlib.sha256(canonical_json(self.payload())).hexdigest()\n\n    def signing_message(self, input_index: int) -> bytes:\n        if not 0 <= input_index < len(self.inputs):\n            raise IndexError(\"input index out of range\")\n        return canonical_json({\"transaction\": self.payload(), \"input_index\": input_index})\n\n    def sign_input(self, input_index: int, private_key: Ed25519PrivateKey) -> \"Transaction\":\n        signature = private_key.sign(self.signing_message(input_index)).hex()\n        signed_input = replace(self.inputs[input_index],\n                               public_key=public_key_hex(private_key), signature=signature)\n        updated = list(self.inputs)\n        updated[input_index] = signed_input\n        return replace(self, inputs=tuple(updated))\n\n\nclass UTXOLedger:\n    \"\"\"In-memory UTXO model with Ed25519 ownership checks; not production-ready.\"\"\"\n\n    def __init__(self, initial_outputs: dict[OutPoint, TxOutput] | None = None) -> None:\n        self.utxos = dict(initial_outputs or {})\n\n    def apply(self, transaction: Transaction) -> int:\n        \"\"\"Verify all input signatures and amounts, then atomically apply.\"\"\"\n        resolved: list[TxOutput] = []\n        for index, tx_input in enumerate(transaction.inputs):\n            output = self.utxos.get(tx_input.previous_output)\n            if output is None:\n                raise ValueError(\"transaction references a missing or spent output\")\n            if tx_input.public_key != output.owner_public_key:\n                raise ValueError(\"input public key does not own the referenced output\")\n            try:\n                signature = bytes.fromhex(tx_input.signature)\n                public_key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(tx_input.public_key))\n                public_key.verify(signature, transaction.signing_message(index))\n            except (ValueError, InvalidSignature) as exc:\n                raise ValueError(\"invalid transaction signature\") from exc\n            resolved.append(output)\n\n        input_total = sum(output.amount for output in resolved)\n        output_total = sum(output.amount for output in transaction.outputs)\n        if output_total > input_total:\n            raise ValueError(\"transaction outputs exceed its inputs\")\n        fee = input_total - output_total\n\n        for tx_input in transaction.inputs:\n            del self.utxos[tx_input.previous_output]\n        for index, output in enumerate(transaction.outputs):\n            self.utxos[OutPoint(transaction.txid, index)] = output\n        return fee\n\n    def balance(self, owner_public_key: str) -> int:\n        return sum(output.amount for output in self.utxos.values()\n                   if output.owner_public_key == owner_public_key)\n"
+""""Experimental AHCHA transaction model and in-memory UTXO ledger.
+
+This research prototype uses Ed25519 signatures and a UTXO-style accounting
+model. It is NOT a finalized ALAP protocol and must not secure real value.
+Addresses, fees policy, issuance, persistent storage, and network consensus
+remain unspecified.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+import hashlib
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+from ahcha_node import canonical_json
+
+
+def public_key_hex(private_key: Ed25519PrivateKey) -> str:
+    return private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+
+
+@dataclass(frozen=True, order=True)
+class OutPoint:
+    txid: str
+    output_index: int
+
+    def __post_init__(self) -> None:
+        if len(self.txid) != 64 or any(c not in "0123456789abcdef" for c in self.txid):
+            raise ValueError("txid must be a 64-character lowercase hex hash")
+        if self.output_index < 0:
+            raise ValueError("output_index cannot be negative")
+
+
+@dataclass(frozen=True)
+class TxInput:
+    previous_output: OutPoint
+    public_key: str = ""
+    signature: str = ""
+
+
+@dataclass(frozen=True)
+class TxOutput:
+    owner_public_key: str
+    amount: int
+
+    def __post_init__(self) -> None:
+        if len(self.owner_public_key) != 64 or any(c not in "0123456789abcdef" for c in self.owner_public_key):
+            raise ValueError("owner_public_key must be a 32-byte Ed25519 public key in lowercase hex")
+        if not isinstance(self.amount, int) or isinstance(self.amount, bool) or self.amount <= 0:
+            raise ValueError("amount must be a positive integer number of atomic units")
+
+
+@dataclass(frozen=True)
+class Transaction:
+    inputs: tuple[TxInput, ...]
+    outputs: tuple[TxOutput, ...]
+
+    def __post_init__(self) -> None:
+        if not self.inputs or not self.outputs:
+            raise ValueError("transaction must have at least one input and one output")
+        points = [item.previous_output for item in self.inputs]
+        if len(points) != len(set(points)):
+            raise ValueError("transaction contains a duplicate input")
+
+    def payload(self) -> dict:
+        return {
+            "inputs": [{"txid": i.previous_output.txid, "output_index": i.previous_output.output_index}
+                       for i in self.inputs],
+            "outputs": [{"owner_public_key": o.owner_public_key, "amount": o.amount}
+                        for o in self.outputs],
+        }
+
+    @property
+    def txid(self) -> str:
+        return hashlib.sha256(canonical_json(self.payload())).hexdigest()
+
+    def signing_message(self, input_index: int) -> bytes:
+        if not 0 <= input_index < len(self.inputs):
+            raise IndexError("input index out of range")
+        return canonical_json({"transaction": self.payload(), "input_index": input_index})
+
+    def sign_input(self, input_index: int, private_key: Ed25519PrivateKey) -> "Transaction":
+        signature = private_key.sign(self.signing_message(input_index)).hex()
+        signed_input = replace(self.inputs[input_index],
+                               public_key=public_key_hex(private_key), signature=signature)
+        updated = list(self.inputs)
+        updated[input_index] = signed_input
+        return replace(self, inputs=tuple(updated))
+
+
+class UTXOLedger:
+    """In-memory UTXO model with Ed25519 ownership checks; not production-ready."""
+
+    def __init__(self, initial_outputs: dict[OutPoint, TxOutput] | None = None) -> None:
+        self.utxos = dict(initial_outputs or {})
+
+    def apply(self, transaction: Transaction) -> int:
+        """Verify all input signatures and amounts, then atomically apply."""
+        resolved: list[TxOutput] = []
+        for index, tx_input in enumerate(transaction.inputs):
+            output = self.utxos.get(tx_input.previous_output)
+            if output is None:
+                raise ValueError("transaction references a missing or spent output")
+            if tx_input.public_key != output.owner_public_key:
+                raise ValueError("input public key does not own the referenced output")
+            try:
+                signature = bytes.fromhex(tx_input.signature)
+                public_key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(tx_input.public_key))
+                public_key.verify(signature, transaction.signing_message(index))
+            except (ValueError, InvalidSignature) as exc:
+                raise ValueError("invalid transaction signature") from exc
+            resolved.append(output)
+
+        input_total = sum(output.amount for output in resolved)
+        output_total = sum(output.amount for output in transaction.outputs)
+        if output_total > input_total:
+            raise ValueError("transaction outputs exceed its inputs")
+        fee = input_total - output_total
+
+        for tx_input in transaction.inputs:
+            del self.utxos[tx_input.previous_output]
+        for index, output in enumerate(transaction.outputs):
+            self.utxos[OutPoint(transaction.txid, index)] = output
+        return fee
+
+    def balance(self, owner_public_key: str) -> int:
+        return sum(output.amount for output in self.utxos.values()
+                   if output.owner_public_key == owner_public_key)
+"
