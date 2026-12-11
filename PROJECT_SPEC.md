@@ -47,7 +47,7 @@ The intended full node will independently validate transactions and blocks. Plan
 4. **Storage:** durable block and state database, crash recovery, migrations.
 5. **Wallet interface:** key generation, address encoding, signing, backup and recovery.
 
-The prototype experiments with deterministic block hashing and chain-link validation. Its chain validator now replays explicit block issuance records, rejects malformed or duplicate issuance entries, requires a configured cap before accepting issuance, and rejects a chain whose cumulative issuance exceeds that cap. The cap is expressed in atomic units because ALAP decimal precision remains undecided. This is an early consensus-validation experiment only: it does not yet define coinbase transaction structure, miner reward eligibility, transaction-fee accounting, persistent state, or the final issuance schedule. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It verifies input ownership with Ed25519 signatures using the Python `cryptography` library. A separate experimental `SupplyTracker` helper remains a standalone accounting primitive.
+The prototype experiments with deterministic block hashing and chain-link validation. Its chain validator now replays explicit block issuance records, rejects malformed or duplicate issuance entries, requires a configured cap before accepting issuance, and rejects a chain whose cumulative issuance exceeds that cap. The cap is expressed in atomic units because ALAP decimal precision remains undecided. This is an early consensus-validation experiment only: it does not yet define coinbase transaction structure, miner reward eligibility, transaction-fee accounting, persistent state, or the final issuance schedule. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It verifies input ownership with Ed25519 signatures using the Python `cryptography` library. A separate experimental `SupplyTracker` helper remains a standalone accounting primitive. An experimental `MiningRewardSchedule` now models a parameterized integer block-subsidy curve: the subsidy is constant within each halving era, is reduced by integer right-shift arithmetic, and eventually reaches zero. A separate mining-allocation ceiling limits total subsidy claims. All parameters are supplied in atomic units; no initial reward, halving interval, decimal precision, or final 80,000,000 Ⱥ mining allocation has been hardcoded. The schedule helper is not yet connected to validated coinbase transactions or block acceptance.
 
 An experimental address codec encodes 32-byte Ed25519 public keys with a one-byte address version and a Bech32m checksum. The human-readable prefix (HRP) must be supplied by the caller; no mainnet or testnet prefix has been selected. Decoding can enforce an expected HRP and supported versions. This codec is not yet integrated into transaction serialization, node validation, or a wallet, and is not a finalized address standard.
 
@@ -81,7 +81,7 @@ Wallet integration must wait until the node API, transaction format, address sch
 
 1. **Specification:** settle transaction model, addresses, monetary issuance, consensus, and network protocol.
 2. **Core prototype:** block hashing, validation, deterministic serialization, and automated tests.
-3. **Ledger prototype:** compare UTXO and account-based models; define addresses and decimal units; review key derivation and signature encoding; define coinbase and reward rules, connect issuance records to validated coinbase transactions, and expand consensus-level supply-cap tests.
+3. **Ledger prototype:** compare UTXO and account-based models; define addresses and decimal units; review key derivation and signature encoding; connect the parameterized subsidy schedule to validated coinbase transactions, enforce the mining-allocation ceiling during chain replay, and add end-to-end reward and supply-cap tests.
 4. **Local multi-node testnet:** peer communication, propagation, synchronization, and fork handling.
 5. **Public testnet:** adversarial testing, monitoring, and independent security review.
 6. **Mainnet decision:** only after stable rules, audits, and operational readiness.
@@ -90,7 +90,7 @@ Wallet integration must wait until the node API, transaction format, address sch
 ## 8. Explicitly unresolved decisions
 
 - Final PoW algorithm and consensus parameters.
-- Exact reward curve, coinbase transaction format, and mining allocation mechanics.
+- Final initial subsidy, halving interval, coinbase transaction format, reward eligibility rules, and mining allocation mechanics.
 - Atomic-unit scale (decimal places) for ALAP; conversion helpers currently take precision as a parameter and do not select a protocol value.
 - Distribution of the preliminary 20,000,000 Ⱥ allocation.
 - Final transaction model and signature scheme (the current UTXO/Ed25519 implementation remains experimental).
