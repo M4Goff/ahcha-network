@@ -84,6 +84,19 @@ class ChainManager:
     def _validated_candidate(self, block: Block) -> Chain:
         if not isinstance(block, Block):
             raise ValueError("candidate must be a Block")
+        for field in ("height", "timestamp", "nonce", "difficulty"):
+            value = getattr(block, field)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError(f"candidate {field} must be a non-negative integer")
+        for field in ("previous_hash", "block_hash"):
+            value = getattr(block, field)
+            if (not isinstance(value, str) or len(value) != 64
+                    or any(char not in "0123456789abcdef" for char in value)):
+                raise ValueError(f"candidate {field} must be a lowercase 32-byte hash")
+        if not isinstance(block.data, tuple) or any(not isinstance(item, dict) for item in block.data):
+            raise ValueError("candidate data must be a tuple of objects")
+        if block.difficulty != self.chain.difficulty:
+            raise ValueError("candidate difficulty differs from the configured network")
         if block.block_hash in self._blocks:
             raise ValueError("duplicate block")
         parent = self._blocks.get(block.previous_hash)
