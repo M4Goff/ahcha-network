@@ -5,7 +5,7 @@
 
 ## Scope
 
-The prototype currently includes bounded message framing, pinned authenticated encrypted TCP sessions, and an initial request/response adapter for block retrieval and direct-extension validation. It still does not define production peer discovery, fork choice, chain reorganization, robust denial-of-service protection, or a finalized consensus/network specification.
+The prototype now includes bounded message framing, pinned authenticated encrypted TCP sessions, competing-branch storage, provisional fork choice, locator-based chain synchronization, bounded transaction-pool relay, and a concurrent inbound peer-session manager. These are research components, not a finalized consensus/network specification or a production P2P stack.
 
 ## Wire framing
 
@@ -27,7 +27,7 @@ Every message has exactly these fields:
 | `request_id` | string | 1–64 ASCII letters, digits, underscore, or hyphen |
 | `payload` | object | Message-specific JSON object |
 
-The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`, `get_headers`, `headers`, `get_blocks`, `blocks`, `new_block`, and `block_ack`.
+The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`, `get_headers`, `headers`, `get_blocks`, `blocks`, `new_block`, `block_ack`, `tx_relay`, `get_transactions`, `transactions`, and `tx_ack`.
 
 ## Initial hello payload
 
@@ -50,7 +50,7 @@ The implementation validates payload shapes before encoding or accepting a messa
 - `get_peers`: empty object; `peers`: at most 32 host/port endpoints.
 - `get_headers`: 1–32 locator hashes and a requested limit from 1 to 200; `headers`: at most 200 structurally valid block records.
 - `get_blocks`: 1–16 block hashes; `blocks`: at most 16 structurally valid block records.
-- `new_block`: exactly one structurally valid block record; `block_ack`: one valid block hash and an `accepted` or `duplicate` status.
+- `new_block`: exactly one structurally valid block record; `block_ack`: one valid block hash and an `accepted` or `duplicate` status.\n- `tx_relay`: one structurally valid signed transaction record; `get_transactions`: 1–32 transaction IDs; `transactions`: at most 32 transaction records; `tx_ack`: one transaction ID and an `accepted` or `duplicate` status. Full signature, UTXO, and conflict validation remains local to the receiving node.
 
 A structurally valid block record is not necessarily a valid block. Receivers must still recompute its hash, check proof of work, parent linkage, timestamps, transactions, signatures, issuance, and all consensus rules using the chain validator. Payload schemas do not replace consensus validation.
 
@@ -118,14 +118,32 @@ This is a set of cryptographic building blocks, not yet a live TCP secure handsh
 - The peers exchange bounded hello frames containing the network ID, genesis hash, Ed25519 identity, fresh X25519 ephemeral public key, and fresh random nonce.
 - Both endpoints sign the same canonical transcript and verify the remote signature against the pinned identity before deriving session keys.
 - X25519, HKDF-SHA256, and directional ChaCha20-Poly1305 keys protect persistent ordered records. Each record is sequence checked; replay, reordering, and modification are rejected.
-- Handshake frames are capped at 4 KiB; plaintext application messages are capped at 1 MiB; socket operations use a configurable timeout. The listener has a bounded accept backlog and handles one accepted session at a time.
+- Handshake frames are capped at 4 KiB; plaintext application messages are capped at 1 MiB; socket operations use a configurable timeout. The listener has a bounded accept backlog. `prototype/peer_session_manager.py` accepts authenticated sessions and runs a bounded number of per-peer request-serving workers concurrently.
 
-The API currently carries opaque application bytes; it is not yet wired to the higher-level block/header message dispatcher, peer discovery, or synchronization logic. There is no key-update/rekey protocol, concurrent session manager, peer scoring, rate limiting, or production-grade denial-of-service defense. The existing `prototype/peer_transport.py` remains a separate plaintext hello-only local experiment. Do not expose that legacy transport to untrusted networks. The new secure transport is still a research prototype and requires local execution of the complete test suite, fuzzing, interoperability testing across independent implementations, operational key storage design, and independent security review before any public deployment.
+The authenticated encrypted TCP transport is wired to the application dispatcher and concurrent inbound peer-session manager. There is still no key-update/rekey protocol, autonomous peer discovery, automatic reconnection, outbound request multiplexing, peer scoring, comprehensive rate limiting, or production-grade denial-of-service defense. The existing `prototype/peer_transport.py` remains a separate plaintext hello-only local experiment and must not be exposed to untrusted networks. The secure transport is still a research prototype and requires fuzzing, interoperability testing, operational key storage design, and independent security review before any public deployment.
 
-## Encrypted application protocol integration (prototype)
+## Fork choice and automatic chain synchronization (provisional prototype)
 
-`prototype/protocol_session.py` adapts the existing versioned JSON envelope in `prototype/network.py` to the authenticated encrypted TCP session. Every application message is encoded with the existing bounded framing and sent as an encrypted record; received plaintext is checked for an exact length-prefixed frame and then passed through the existing strict message-schema validator.
+`prototype/chain_manager.py` stores validated competing branches and selects the active branch deterministically. Each candidate path is reconstructed to the configured genesis and replayed through the full current `Chain.is_valid()` validator before it is retained. Storage and reorganization depth are bounded. The manager rejects unknown parents, malformed block fields, wrong heights, invalid consensus data, and candidates beyond local safety limits.
 
-The initial dispatcher handles `ping`, `get_headers`, `get_blocks`, and `new_block` (with a typed `block_ack` response). Header responses currently carry the prototype's complete block records because the existing schema uses that record shape; this is not a compact header-only format. A receiver can append a downloaded block only when it directly extends the current tip and a copied candidate chain passes the full existing `Chain.is_valid()` consensus/ledger checks. Invalid blocks do not mutate the live chain. Duplicate blocks are ignored.
+**Provisional work rule:** the current chain prototype uses one fixed leading-hex-zero difficulty for every block. The manager therefore assigns each non-genesis block `16 ** difficulty` work units and compares cumulative work. Equal-work branches use the lexicographically larger tip hash as a deterministic tie-break. This rule is only internally consistent with the current fixed-difficulty experiment. It is not a final AHCHA consensus commitment and must be replaced or formally reviewed before a public testnet. A dynamic difficulty algorithm cannot be introduced without defining its exact target/work calculation and retarget rules.
 
-Scope limits: this milestone supports direct extension of one linear chain only. It does not implement fork choice, competing-branch storage, reorganization, transaction relay, automatic peer discovery, concurrent peer management, or request timeouts/correlation tracking beyond preserving request IDs in responses. `new_block` is a prototype announcement/acceptance path, not a complete propagation or acknowledgement protocol. The listener remains sequential. These features must be designed and tested before production networking.
+`synchronize_from_peer()` requests bounded locator-based batches, downloads the peer's active branch, validates every block through `ChainManager`, and switches only when the candidate ranks higher under the provisional rule. The current `headers` payload still carries complete block records rather than compact headers.
+
+## Transaction relay prototype
+
+`prototype/transaction_pool.py` maintains a bounded in-memory UTXO transaction pool. Incoming records are parsed, transaction IDs checked, and signatures, ownership, spendability, output totals, and pending conflicts validated by replaying the active chain state plus pending transactions. The pool supports bounded retrieval, block-template selection, and reconciliation after a chain change. The encrypted protocol supports `tx_relay`, `get_transactions`, `transactions`, and `tx_ack`.
+
+This is not a persistent mempool, fee market, transaction replacement policy, privacy-preserving relay, or complete multi-hop gossip protocol. The UTXO transaction and Ed25519 signing model remain experimental.
+
+## Concurrent peer session management
+
+`prototype/peer_session_manager.py` accepts multiple pinned authenticated peers and assigns each session a bounded worker thread. It enforces a configurable maximum peer count, rejects duplicate peer identities, applies an idle timeout, and closes sessions during shutdown. Outbound authenticated connections can be registered through the same manager.
+
+The manager currently serves inbound requests; it does not yet implement autonomous discovery, reconnect/backoff, a full-duplex request multiplexer, periodic heartbeat scheduling, peer reputation, or comprehensive per-peer bandwidth and CPU quotas. These gaps remain before production use.
+
+## Security and verification status
+
+The new fork-choice, synchronization, transaction-pool, transaction-relay, and concurrent-session tests are part of the repository test suite. A recent CI run exposed one test import error in the transaction-pool reconciliation test; that import has been corrected. The corrected revision's CI result must be checked before describing the suite as passing. No independent security audit, external interoperability review, fuzzing campaign, or production load test has yet been completed.
+
+The old plaintext `prototype/peer_transport.py` remains loopback-only. No prototype transport or consensus component is approved for public-network deployment or real-value use.
