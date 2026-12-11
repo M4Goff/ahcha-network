@@ -73,6 +73,8 @@ def coinbase_amount(data: tuple[dict[str, Any], ...], height: int) -> int:
     if not records:
         return 0
     record = records[0]
+    if set(record) != {"type", "height", "outputs", "txid"}:
+        raise ValueError("coinbase record contains unexpected or missing fields")
     if record.get("height") != height:
         raise ValueError("coinbase height must match its containing block")
     outputs = record.get("outputs")
@@ -81,8 +83,8 @@ def coinbase_amount(data: tuple[dict[str, Any], ...], height: int) -> int:
     total = 0
     normalized_outputs = []
     for output in outputs:
-        if not isinstance(output, dict):
-            raise ValueError("coinbase output must be an object")
+        if not isinstance(output, dict) or set(output) != {"owner_public_key", "amount"}:
+            raise ValueError("coinbase output must contain exactly owner_public_key and amount")
         public_key = output.get("owner_public_key")
         amount = output.get("amount")
         if (not isinstance(public_key, str) or len(public_key) != 64
