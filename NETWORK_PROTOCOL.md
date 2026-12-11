@@ -42,6 +42,18 @@ The first handshake payload is an object with exactly four fields:
 
 A node must compare the received network identifier and genesis hash with its own configured values before treating a peer as compatible. The code does not choose a mainnet or testnet identifier. These fields identify a claimed network; they do not cryptographically authenticate the remote operator or prevent an active attacker from impersonating a peer.
 
+## Bounded payload schemas implemented in the prototype
+
+The implementation validates payload shapes before encoding or accepting a message:
+
+- `ping` / `pong`: one bounded ASCII nonce.
+- `get_peers`: empty object; `peers`: at most 32 host/port endpoints.
+- `get_headers`: 1–32 locator hashes and a requested limit from 1 to 200; `headers`: at most 200 structurally valid block records.
+- `get_blocks`: 1–16 block hashes; `blocks`: at most 16 structurally valid block records.
+- `new_block`: exactly one structurally valid block record.
+
+A structurally valid block record is not necessarily a valid block. Receivers must still recompute its hash, check proof of work, parent linkage, timestamps, transactions, signatures, issuance, and all consensus rules using the chain validator. Payload schemas do not replace consensus validation.
+
 ## Intended message roles
 
 - `hello`: exchange protocol/network compatibility metadata.
@@ -64,4 +76,4 @@ Payload schemas beyond the initial hello, maximum batch counts, peer scoring, au
 
 ## Implementation status
 
-`prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, socket-like send/receive helpers, and strict validation of the initial hello identity fields. It is deliberately transport-light and is not yet a running peer-to-peer node.
+`prototype/network.py` currently implements envelope validation, canonical length-prefixed encoding, bounded frame reading, socket-like send/receive helpers, strict validation of the initial hello identity fields, and bounded schemas for peer lists, liveness checks, header/block requests, and block announcements. It is deliberately transport-light and is not yet a running peer-to-peer node.

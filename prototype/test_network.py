@@ -33,7 +33,7 @@ class FakeSocket:
 
 class PeerMessageTests(unittest.TestCase):
     def setUp(self):
-        self.message = make_message("ping", "req_123", {"nonce": 7})
+        self.message = make_message("ping", "req_123", {"nonce": "n-123"})
 
 
     def test_valid_hello_payload_and_network_identity(self):
@@ -79,6 +79,59 @@ class PeerMessageTests(unittest.TestCase):
         payload = make_hello_payload("ahcha-testnet", "a" * 64, "0.1.0")
         with self.assertRaisesRegex(ValueError, "unexpected or missing"):
             validate_hello_payload(dict(payload, extra="no"))
+
+
+    def test_rejects_invalid_ping_payload(self):
+        for payload in ({}, {"nonce": 3}, {"nonce": "bad nonce"}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                make_message("ping", "r1", payload)
+
+    def test_peer_list_payload_is_bounded_and_validated(self):
+        valid = make_message("peers", "r1", {
+            "peers": [{"host": "node.example.org", "port": 30303},
+                      {"host": "127.0.0.1", "port": 30304}]
+        })
+        self.assertEqual(len(valid["payload"]["peers"]), 2)
+        invalid = [
+            {"peers": [{"host": "bad host", "port": 30303}]},
+            {"peers": [{"host": "node.example.org", "port": 0}]},
+            {"peers": [{"host": "node.example.org", "port": True}]},
+            {"peers": [{"host": "node.example.org", "port": 30303}] * 33},
+        ]
+        for payload in invalid:
+            with self.subTest(payload=str(payload)[:60]), self.assertRaises(ValueError):
+                make_message("peers", "r2", payload)
+
+    def test_header_and_block_request_limits(self):
+        with self.assertRaises(ValueError):
+            make_message("get_headers", "r1", {"locator": [], "limit": 10})
+        with self.assertRaises(ValueError):
+            make_message("get_headers", "r1", {"locator": ["a" * 64], "limit": 201})
+        with self.assertRaises(ValueError):
+            make_message("get_blocks", "r1", {"block_hashes": []})
+        self.assertEqual(
+            make_message("get_blocks", "r2", {"block_hashes": ["a" * 64]})["message_type"],
+            "get_blocks",
+        )
+
+    def test_block_announcement_requires_structurally_valid_block(self):
+        block = {
+            "height": 1, "timestamp": 2, "previous_hash": "a" * 64,
+            "data": [], "nonce": 0, "difficulty": 1, "block_hash": "b" * 64,
+        }
+        self.assertEqual(
+            make_message("new_block", "r1", {"block": block})["message_type"],
+            "new_block",
+        )
+        block["height"] = True
+        with self.assertRaises(ValueError):
+            make_message("new_block", "r1", {"block": block})
+
+    def test_peer_message_schemas_reject_extra_fields(self):
+        with self.assertRaises(ValueError):
+            make_message("get_peers", "r1", {"extra": True})
+        with self.assertRaises(ValueError):
+            make_message("pong", "r1", {"nonce": "n1", "extra": 1})
 
     def test_message_round_trip(self):
         frame = encode_message(self.message)
@@ -158,7 +211,12 @@ class PeerMessageTests(unittest.TestCase):
                 receive_message(FakeSocket(frame))
 
     def test_rejects_oversized_encoded_message(self):
-        message = make_message("blocks", "r2", {"blob": "x" * MAX_MESSAGE_BYTES})
+        block = {
+            "height": 1, "timestamp": 2, "previous_hash": "a" * 64,
+            "data": [{"blob": "x" * MAX_MESSAGE_BYTES}], "nonce": 0,
+            "difficulty": 0, "block_hash": "b" * 64,
+        }
+        message = make_message("blocks", "r2", {"blocks": [block]})
         with self.assertRaisesRegex(ValueError, "maximum frame size"):
             encode_message(message)
 
