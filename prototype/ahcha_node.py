@@ -12,7 +12,6 @@ import time
 from typing import Any
 
 from mining_rewards import MiningRewardSchedule
-from transactions import CoinbaseTransaction, OutPoint, Transaction, TxInput, TxOutput, UTXOLedger
 
 
 def canonical_json(value: Any) -> bytes:
@@ -104,6 +103,7 @@ def coinbase_amount(data: tuple[dict[str, Any], ...], height: int) -> int:
 
 def transaction_from_record(record: dict[str, Any]) -> Transaction:
     """Parse and strictly validate a serialized signed transaction record."""
+    from transactions import OutPoint, Transaction, TxInput, TxOutput
     if not isinstance(record, dict) or set(record) != {
         "type", "inputs", "outputs", "txid"
     }:
@@ -238,6 +238,8 @@ class Chain:
         The chain is validated first; state is then rebuilt from genesis.
         This remains an in-memory research prototype, not persistent storage.
         """
+        from transactions import CoinbaseTransaction, TxOutput, UTXOLedger
+
         if self.reward_schedule is None:
             raise ValueError("UTXO replay requires an explicit mining reward schedule")
         if not self.is_valid():
@@ -273,6 +275,8 @@ class Chain:
         return ledger
 
     def is_valid(self) -> bool:
+        from transactions import CoinbaseTransaction, TxOutput, UTXOLedger
+
         if not self.blocks:
             return False
         total_issued = 0
