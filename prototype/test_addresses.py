@@ -42,7 +42,7 @@ class AddressCodecTests(unittest.TestCase):
     def test_mixed_case_is_rejected(self):
         address = encode_address(self.public_key, "ahchatest")
         mixed = address[:2].upper() + address[2:]
-        with self.assertRaisesRegex(ValueError, "Mixed-case"):
+        with self.assertRaisesRegex(ValueError, "mixed-case"):
             decode_address(mixed)
 
     def test_invalid_hrp_is_rejected(self):
