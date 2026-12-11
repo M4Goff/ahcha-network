@@ -47,7 +47,7 @@ The intended full node will independently validate transactions and blocks. Plan
 4. **Storage:** durable block and state database, crash recovery, migrations.
 5. **Wallet interface:** key generation, address encoding, signing, backup and recovery.
 
-The first prototype experiments with deterministic block hashing and chain-link validation. A separate experimental ledger module now explores a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It does not verify ownership signatures, define addresses or decimal places, implement coinbase issuance, or enforce the supply cap. The UTXO choice is a research model, not yet a finalized protocol decision.
+The prototype experiments with deterministic block hashing and chain-link validation. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It now verifies input ownership with Ed25519 signatures using the Python `cryptography` library. It still does not define user-facing addresses or decimal places, implement coinbase issuance, persist ledger state, or enforce the supply cap. The UTXO choice and signature integration are research models, not finalized protocol decisions.
 
 ## 5. Security principles
 
@@ -61,7 +61,7 @@ The first prototype experiments with deterministic block hashing and chain-link 
 
 1. **Specification:** settle transaction model, addresses, monetary issuance, consensus, and network protocol.
 2. **Core prototype:** block hashing, validation, deterministic serialization, and automated tests.
-3. **Ledger prototype:** compare UTXO and account-based models; define addresses and signature rules; add authenticated transaction validation, issuance accounting, and supply-cap tests.
+3. **Ledger prototype:** compare UTXO and account-based models; define addresses and decimal units; review key derivation and signature encoding; add issuance accounting and supply-cap tests.
 4. **Local multi-node testnet:** peer communication, propagation, synchronization, and fork handling.
 5. **Public testnet:** adversarial testing, monitoring, and independent security review.
 6. **Mainnet decision:** only after stable rules, audits, and operational readiness.
@@ -78,4 +78,4 @@ The first prototype experiments with deterministic block hashing and chain-link 
 - Node implementation language and supported platforms.
 - Governance, upgrades, and launch procedures.
 
-No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction and ledger code is experimental and must not be used to store or transfer real value.
+No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction and ledger code is experimental, uses an in-memory state only, and must not be used to store or transfer real value.
