@@ -109,9 +109,9 @@ class SecureProtocolSession:
             response = make_message("pong", request_id, {"nonce": payload["nonce"]})
         elif kind == "get_headers":
             locator = payload["locator"]
+            indexes = {block.block_hash: index for index, block in enumerate(chain.blocks)}
             common_index = next(
-                (index for index, block in enumerate(chain.blocks)
-                 if block.block_hash in locator),
+                (indexes[item] for item in locator if item in indexes),
                 None,
             )
             if common_index is None:
@@ -133,8 +133,9 @@ class SecureProtocolSession:
         elif kind == "new_block":
             appended = append_validated_block(chain, payload["block"])
             response = make_message(
-                "pong", request_id,
-                {"nonce": "accepted" if appended else "duplicate"},
+                "block_ack", request_id,
+                {"block_hash": payload["block"]["block_hash"],
+                 "status": "accepted" if appended else "duplicate"},
             )
         else:
             raise ValueError(f"message type is not a supported request: {kind}")
