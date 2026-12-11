@@ -1,7 +1,9 @@
+import json
 import unittest
+from pathlib import Path
 
 from pow_consensus import POW_LIMIT, TARGET_SPACING
-from pow_simulation import HashrateChange, simulate, summarize
+from pow_simulation import (HashrateChange, simulate, simulate_mtp_compliant_forward_drift, summarize)
 
 
 class PowSimulationTests(unittest.TestCase):
@@ -39,6 +41,35 @@ class PowSimulationTests(unittest.TestCase):
         neutral = simulate(blocks=11, base_target=base)
         biased = simulate(blocks=11, base_target=base, timestamp_bias_per_block=10)
         self.assertGreater(biased[11]["target"], neutral[11]["target"])
+
+    def test_mtp_compliant_forward_timestamp_drift_shared_vectors(self):
+        vector_path = Path(__file__).resolve().parents[1] / "consensus" / "pow_timestamp_attack_vectors.json"
+        vectors = json.loads(vector_path.read_text(encoding="utf-8"))
+        self.assertEqual(vectors["format"], "ahcha-pow-mtp-timestamp-stress-v1-draft")
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["name"]):
+                history = simulate_mtp_compliant_forward_drift(
+                    blocks=vector["blocks"],
+                    base_target=int(vector["base_target_hex"], 16),
+                    timestamp_advance_per_block=vector["timestamp_advance_per_block"],
+                )
+                self.assertEqual(history[10]["target"], int(vector["base_target_hex"], 16))
+                self.assertEqual(history[11]["target"], int(vector["height_11_target_hex"], 16))
+                self.assertEqual(history[21]["target"], int(vector["height_21_target_hex"], 16))
+                for height in range(1, len(history)):
+                    previous = sorted(item["timestamp"] for item in history[max(0, height - 11):height])
+                    median = previous[len(previous) // 2]
+                    self.assertGreater(history[height]["timestamp"], median)
+
+    def test_mtp_drift_simulation_rejects_invalid_inputs(self):
+        for kwargs in (
+            {"blocks": 0, "base_target": 1, "timestamp_advance_per_block": 1},
+            {"blocks": 2, "base_target": True, "timestamp_advance_per_block": 1},
+            {"blocks": 2, "base_target": 1, "timestamp_advance_per_block": 0},
+            {"blocks": 2, "base_target": 1, "timestamp_advance_per_block": True},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                simulate_mtp_compliant_forward_drift(**kwargs)
 
     def test_invalid_simulation_inputs_rejected(self):
         cases = (
