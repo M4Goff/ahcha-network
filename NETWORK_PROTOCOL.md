@@ -132,7 +132,7 @@ The authenticated encrypted TCP transport is wired to the application dispatcher
 
 ## Transaction relay prototype
 
-`prototype/transaction_pool.py` maintains a bounded in-memory UTXO transaction pool. Incoming records are parsed, transaction IDs checked, and signatures, ownership, spendability, output totals, and pending conflicts validated by replaying the active chain state plus pending transactions. The pool supports bounded retrieval, block-template selection, and reconciliation after a chain change. The encrypted protocol supports `tx_relay`, `get_transactions`, `transactions`, and `tx_ack`.
+`prototype/transaction_pool.py` maintains a bounded in-memory UTXO transaction pool. Incoming records are parsed, transaction IDs checked, and signatures, ownership, spendability, output totals, and pending conflicts validated by replaying the active chain state plus pending transactions. The pool supports bounded retrieval, block-template selection, and reconciliation after a chain change, including re-queuing still-valid transactions from blocks detached by a reorganization. The encrypted protocol supports `tx_relay`, `get_transactions`, `transactions`, and `tx_ack`.
 
 The pool is not persistent and does not define a fee market, transaction replacement policy, or privacy-preserving relay. The peer manager now rebroadcasts newly accepted transactions and blocks to connected peers while excluding the source peer; duplicate detection stops simple relay loops. This is a basic gossip prototype, not a production propagation protocol. The UTXO transaction and Ed25519 signing model remain experimental.
 
