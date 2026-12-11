@@ -8,6 +8,7 @@ from protocol_session import (
     SecureProtocolSession,
     append_validated_block,
     block_to_record,
+    synchronize_from_peer,
 )
 from secure_peer_transport import SecurePeerListener, connect_secure_peer
 
@@ -138,6 +139,40 @@ class SecureProtocolSessionTests(unittest.TestCase):
             client.send("new_block", client.request_id(), {"block": record})
             duplicate = server.handle_once(manager)
             self.assertEqual(duplicate["payload"]["status"], "duplicate")
+        finally:
+            client.close()
+            server.close()
+            listener.close()
+
+    def test_automatic_sync_downloads_and_selects_remote_branch(self):
+        self.alice_chain.add_demo_block(
+            [{"type": "local", "value": "competing"}], timestamp=2
+        )
+        remote_second = self.bob_chain.add_demo_block(
+            [{"type": "remote", "value": "longer"}], timestamp=3
+        )
+        manager = ChainManager(self.alice_chain)
+        listener, client_connection, server_connection = self._connect()
+        client = SecureProtocolSession(client_connection)
+        server = SecureProtocolSession(server_connection)
+        errors = []
+
+        def serve_sync_request():
+            try:
+                server.handle_once(self.bob_chain)
+            except Exception as exc:
+                errors.append(exc)
+
+        thread = threading.Thread(target=serve_sync_request, daemon=True)
+        thread.start()
+        try:
+            received = synchronize_from_peer(client, manager)
+            thread.join(timeout=3)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(received, 2)
+            self.assertEqual(manager.chain.tip.block_hash, remote_second.block_hash)
+            self.assertTrue(manager.chain.is_valid())
         finally:
             client.close()
             server.close()
