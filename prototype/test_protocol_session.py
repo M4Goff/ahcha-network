@@ -3,6 +3,9 @@ import unittest
 
 from ahcha_node import Chain
 from chain_manager import ChainManager
+from mining_rewards import MiningRewardSchedule
+from transactions import CoinbaseTransaction, OutPoint, Transaction, TxInput, TxOutput, public_key_hex
+from transaction_pool import TransactionPool
 from peer_auth import generate_identity
 from protocol_session import (
     SecureProtocolSession,
@@ -173,6 +176,49 @@ class SecureProtocolSessionTests(unittest.TestCase):
             self.assertEqual(received, 2)
             self.assertEqual(manager.chain.tip.block_hash, remote_second.block_hash)
             self.assertTrue(manager.chain.is_valid())
+        finally:
+            client.close()
+            server.close()
+            listener.close()
+
+    def test_encrypted_transaction_relay_and_retrieval(self):
+        owner = generate_identity()[0]
+        recipient = generate_identity()[0]
+        owner_key = public_key_hex(owner)
+        recipient_key = public_key_hex(recipient)
+        server_chain = Chain(
+            difficulty=0,
+            max_supply_units=1000,
+            reward_schedule=MiningRewardSchedule(100, 10, 1000),
+        )
+        reward = CoinbaseTransaction(1, (TxOutput(owner_key, 100),))
+        server_chain.add_demo_block([reward.to_record()], 2)
+        pool = TransactionPool(server_chain)
+        transaction = Transaction(
+            (TxInput(OutPoint(reward.txid, 0)),),
+            (TxOutput(recipient_key, 90),),
+        ).sign_input(0, owner)
+        listener, client_connection, server_connection = self._connect()
+        client = SecureProtocolSession(client_connection)
+        server = SecureProtocolSession(server_connection)
+        try:
+            client.send(
+                "tx_relay", "tx-relay-1",
+                {"transaction": transaction.to_record()},
+            )
+            ack = server.handle_once(server_chain, pool)
+            self.assertEqual(ack["message_type"], "tx_ack")
+            self.assertEqual(ack["payload"]["status"], "accepted")
+            self.assertEqual(client.receive()["request_id"], "tx-relay-1")
+
+            client.send(
+                "get_transactions", "tx-get-1",
+                {"txids": [transaction.txid]},
+            )
+            response = server.handle_once(server_chain, pool)
+            self.assertEqual(response["message_type"], "transactions")
+            received = client.receive()
+            self.assertEqual(received["payload"]["transactions"][0]["txid"], transaction.txid)
         finally:
             client.close()
             server.close()
