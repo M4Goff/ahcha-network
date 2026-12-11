@@ -112,6 +112,26 @@ class Transaction:
     def txid(self) -> str:
         return hashlib.sha256(canonical_json(self.payload())).hexdigest()
 
+    def to_record(self) -> dict:
+        """Serialize a signed ordinary transaction for inclusion in a block."""
+        return {
+            "type": "transaction",
+            "inputs": [
+                {
+                    "txid": item.previous_output.txid,
+                    "output_index": item.previous_output.output_index,
+                    "public_key": item.public_key,
+                    "signature": item.signature,
+                }
+                for item in self.inputs
+            ],
+            "outputs": [
+                {"owner_public_key": item.owner_public_key, "amount": item.amount}
+                for item in self.outputs
+            ],
+            "txid": self.txid,
+        }
+
     def signing_message(self, input_index: int) -> bytes:
         if not 0 <= input_index < len(self.inputs):
             raise IndexError("input index out of range")
