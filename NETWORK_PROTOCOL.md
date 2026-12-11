@@ -27,7 +27,7 @@ Every message has exactly these fields:
 | `request_id` | string | 1–64 ASCII letters, digits, underscore, or hyphen |
 | `payload` | object | Message-specific JSON object |
 
-The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`, `get_headers`, `headers`, `get_blocks`, `blocks`, and `new_block`.
+The current message vocabulary is `hello`, `get_peers`, `peers`, `ping`, `pong`, `get_headers`, `headers`, `get_blocks`, `blocks`, `new_block`, and `block_ack`.
 
 ## Initial hello payload
 
@@ -50,7 +50,7 @@ The implementation validates payload shapes before encoding or accepting a messa
 - `get_peers`: empty object; `peers`: at most 32 host/port endpoints.
 - `get_headers`: 1–32 locator hashes and a requested limit from 1 to 200; `headers`: at most 200 structurally valid block records.
 - `get_blocks`: 1–16 block hashes; `blocks`: at most 16 structurally valid block records.
-- `new_block`: exactly one structurally valid block record.
+- `new_block`: exactly one structurally valid block record; `block_ack`: one valid block hash and an `accepted` or `duplicate` status.
 
 A structurally valid block record is not necessarily a valid block. Receivers must still recompute its hash, check proof of work, parent linkage, timestamps, transactions, signatures, issuance, and all consensus rules using the chain validator. Payload schemas do not replace consensus validation.
 
@@ -126,6 +126,6 @@ The API currently carries opaque application bytes; it is not yet wired to the h
 
 `prototype/protocol_session.py` adapts the existing versioned JSON envelope in `prototype/network.py` to the authenticated encrypted TCP session. Every application message is encoded with the existing bounded framing and sent as an encrypted record; received plaintext is checked for an exact length-prefixed frame and then passed through the existing strict message-schema validator.
 
-The initial dispatcher handles `ping`, `get_headers`, `get_blocks`, and `new_block`. Header responses currently carry the prototype's complete block records because the existing schema uses that record shape; this is not a compact header-only format. A receiver can append a downloaded block only when it directly extends the current tip and a copied candidate chain passes the full existing `Chain.is_valid()` consensus/ledger checks. Invalid blocks do not mutate the live chain. Duplicate blocks are ignored.
+The initial dispatcher handles `ping`, `get_headers`, `get_blocks`, and `new_block` (with a typed `block_ack` response). Header responses currently carry the prototype's complete block records because the existing schema uses that record shape; this is not a compact header-only format. A receiver can append a downloaded block only when it directly extends the current tip and a copied candidate chain passes the full existing `Chain.is_valid()` consensus/ledger checks. Invalid blocks do not mutate the live chain. Duplicate blocks are ignored.
 
 Scope limits: this milestone supports direct extension of one linear chain only. It does not implement fork choice, competing-branch storage, reorganization, transaction relay, automatic peer discovery, concurrent peer management, or request timeouts/correlation tracking beyond preserving request IDs in responses. `new_block` is a prototype announcement/acceptance path, not a complete propagation or acknowledgement protocol. The listener remains sequential. These features must be designed and tested before production networking.
