@@ -12,6 +12,7 @@ import time
 from typing import Any
 
 from mining_rewards import MiningRewardSchedule
+from transactions import CoinbaseTransaction, OutPoint, Transaction, TxInput, TxOutput, UTXOLedger
 
 
 def canonical_json(value: Any) -> bytes:
@@ -99,6 +100,46 @@ def coinbase_amount(data: tuple[dict[str, Any], ...], height: int) -> int:
     if record.get("txid") != expected_txid:
         raise ValueError("coinbase transaction ID does not match its contents")
     return total
+
+
+def transaction_from_record(record: dict[str, Any]) -> Transaction:
+    """Parse and strictly validate a serialized signed transaction record."""
+    if not isinstance(record, dict) or set(record) != {
+        "type", "inputs", "outputs", "txid"
+    }:
+        raise ValueError("transaction record contains unexpected or missing fields")
+    if record.get("type") != "transaction":
+        raise ValueError("record is not an ordinary transaction")
+    raw_inputs = record.get("inputs")
+    raw_outputs = record.get("outputs")
+    if not isinstance(raw_inputs, list) or not isinstance(raw_outputs, list):
+        raise ValueError("transaction inputs and outputs must be lists")
+    inputs = []
+    for item in raw_inputs:
+        if not isinstance(item, dict) or set(item) != {
+            "txid", "output_index", "public_key", "signature"
+        }:
+            raise ValueError("transaction input has unexpected or missing fields")
+        output_index = item["output_index"]
+        if (not isinstance(output_index, int) or isinstance(output_index, bool)
+                or output_index < 0):
+            raise ValueError("transaction output_index must be a non-negative integer")
+        if not isinstance(item["public_key"], str) or not isinstance(item["signature"], str):
+            raise ValueError("transaction input key and signature must be strings")
+        inputs.append(TxInput(
+            OutPoint(item["txid"], output_index),
+            item["public_key"],
+            item["signature"],
+        ))
+    outputs = []
+    for item in raw_outputs:
+        if not isinstance(item, dict) or set(item) != {"owner_public_key", "amount"}:
+            raise ValueError("transaction output has unexpected or missing fields")
+        outputs.append(TxOutput(item["owner_public_key"], item["amount"]))
+    transaction = Transaction(tuple(inputs), tuple(outputs))
+    if record.get("txid") != transaction.txid:
+        raise ValueError("transaction ID does not match its contents")
+    return transaction
 
 
 def mine_block(
@@ -191,15 +232,81 @@ class Chain:
             raise ValueError("Block violates chain or issuance rules")
         return block
 
+    def replay_state(self) -> UTXOLedger:
+        """Replay all reward-schedule blocks into a fresh UTXO ledger.
+
+        This is an experimental full-state replay, not a persistent database.
+        """
+        if self.reward_schedule is None:
+            raise ValueError("UTXO replay requires an explicit mining reward schedule")
+        if not self.is_valid():
+            raise ValueError("Cannot replay an invalid chain")
+        ledger = UTXOLedger()
+        for block in self.blocks[1:]:
+            fees = 0
+            coinbase = None
+            seen_txids = set()
+            for item in block.data:
+                if item.get("type") == "transaction":
+                    if coinbase is not None:
+                        raise ValueError("ordinary transactions must precede coinbase")
+                    transaction = transaction_from_record(item)
+                    if transaction.txid in seen_txids:
+                        raise ValueError("duplicate transaction ID in block")
+                    seen_txids.add(transaction.txid)
+                    fees += ledger.apply(transaction)
+                elif item.get("type") == "coinbase":
+                    if coinbase is not None:
+                        raise ValueError("block contains multiple coinbase records")
+                    outputs = tuple(
+                        TxOutput(output["owner_public_key"], output["amount"])
+                        for output in item["outputs"]
+                    )
+                    coinbase = CoinbaseTransaction(item["height"], outputs)
+                    if coinbase.to_record() != item:
+                        raise ValueError("coinbase record does not match canonical contents")
+            if coinbase is not None:
+                subsidy_limit = self.reward_schedule.claimable_units(
+                    block.height,
+                    sum(
+                        coinbase_amount(previous.data, previous.height)
+                        - sum(
+                            output["amount"] for record in previous.data
+                            if record.get("type") == "coinbase"
+                            for output in record.get("outputs", [])
+                        )
+                        for previous in ()
+                    ),
+                )
+                # The validated chain's coinbase subsidy is recomputed below;
+                # fees are existing value and never count as new issuance.
+                already_mined = 0
+                for previous in self.blocks[1:block.height]:
+                    prior_total = coinbase_amount(previous.data, previous.height)
+                    prior_fees = 0
+                    prior_ledger = UTXOLedger()
+                    del prior_ledger
+                    # The chain validator has already established the subsidy
+                    # bound; replay_state only needs the per-block fee allowance.
+                    already_mined += min(
+                        prior_total,
+                        self.reward_schedule.subsidy_for_height(previous.height),
+                    )
+                subsidy_limit = self.reward_schedule.claimable_units(
+                    block.height, already_mined
+                )
+                ledger.apply_coinbase(coinbase, subsidy_limit, fees)
+        return ledger
+
     def is_valid(self) -> bool:
         if not self.blocks:
             return False
         total_issued = 0
         total_mined = 0
+        ledger = UTXOLedger()
+        seen_txids: set[str] = set()
         for index, block in enumerate(self.blocks):
-            if block.height != index:
-                return False
-            if block.difficulty != self.difficulty:
+            if block.height != index or block.difficulty != self.difficulty:
                 return False
             if calculate_hash(block.hash_payload()) != block.block_hash:
                 return False
@@ -208,40 +315,64 @@ class Chain:
             if index == 0:
                 if block.previous_hash != "0" * 64:
                     return False
-                if any(item.get("type") in ("issuance", "coinbase")
+                if any(item.get("type") in ("issuance", "coinbase", "transaction")
                        for item in block.data):
                     return False
-            else:
-                previous = self.blocks[index - 1]
-                if block.previous_hash != previous.block_hash:
-                    return False
-                if block.timestamp < previous.timestamp:
-                    return False
+                continue
+            previous = self.blocks[index - 1]
+            if block.previous_hash != previous.block_hash or block.timestamp < previous.timestamp:
+                return False
             try:
                 if self.reward_schedule is None:
-                    if any(item.get("type") == "coinbase" for item in block.data):
+                    if any(item.get("type") in ("coinbase", "transaction") for item in block.data):
                         return False
                     amount = issuance_amount(block.data)
                 else:
                     if any(item.get("type") == "issuance" for item in block.data):
                         return False
+                    fees = 0
+                    coinbase_seen = False
+                    coinbase_record = None
+                    block_txids = set()
+                    for item in block.data:
+                        if item.get("type") == "transaction":
+                            if coinbase_seen:
+                                return False
+                            transaction = transaction_from_record(item)
+                            if transaction.txid in seen_txids or transaction.txid in block_txids:
+                                return False
+                            block_txids.add(transaction.txid)
+                            fees += ledger.apply(transaction)
+                        elif item.get("type") == "coinbase":
+                            if coinbase_seen:
+                                return False
+                            coinbase_seen = True
+                            coinbase_record = item
                     amount = coinbase_amount(block.data, block.height)
                     if amount:
                         allowed = self.reward_schedule.claimable_units(
                             block.height, total_mined
                         )
-                        if amount > allowed:
+                        if amount > allowed + fees:
                             return False
-                        total_mined += amount
+                        outputs = tuple(
+                            TxOutput(output["owner_public_key"], output["amount"])
+                            for output in coinbase_record["outputs"]
+                        )
+                        coinbase = CoinbaseTransaction(block.height, outputs)
+                        subsidy_created, _fees_claimed = ledger.apply_coinbase(
+                            coinbase, allowed, fees
+                        )
+                        total_mined += subsidy_created
                         if total_mined > self.reward_schedule.mining_allocation_units:
                             return False
-            except (AttributeError, TypeError, ValueError):
+                    seen_txids.update(block_txids)
+                if amount:
+                    if self.max_supply_units is None:
+                        return False
+                    total_issued += amount if self.reward_schedule is None else subsidy_created
+                    if total_issued > self.max_supply_units:
+                        return False
+            except (AttributeError, KeyError, TypeError, ValueError):
                 return False
-            if amount:
-                # Issuance is forbidden until this chain has an explicit cap.
-                if self.max_supply_units is None:
-                    return False
-                total_issued += amount
-                if total_issued > self.max_supply_units:
-                    return False
         return True
