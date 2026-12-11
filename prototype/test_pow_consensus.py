@@ -130,6 +130,24 @@ class NumericPowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calculate_next_target(10, blocks, pow_limit=POW_LIMIT // 2)
 
+    def test_history_rejects_duplicate_or_skipped_heights(self):
+        target = POW_LIMIT // 16
+        blocks = history(10, 1000, 400, target)
+        blocks[5]["height"] = 4
+        with self.assertRaises(ValueError):
+            calculate_next_target(11, blocks)
+
+        blocks = history(10, 1000, 400, target)
+        blocks[5]["height"] = 6
+        with self.assertRaises(ValueError):
+            calculate_next_target(11, blocks)
+
+    def test_history_rejects_target_above_pow_limit(self):
+        blocks = history(10, 1000, 400, POW_LIMIT // 16)
+        blocks[3]["target"] = POW_LIMIT
+        with self.assertRaises(ValueError):
+            calculate_next_target(11, blocks, pow_limit=POW_LIMIT // 2)
+
     def test_timestamp_bool_and_negative_rejected(self):
         for stamp in (True, -1):
             blocks = history(10, 1000, 400, POW_LIMIT // 16)
