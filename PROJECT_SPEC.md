@@ -43,7 +43,7 @@ The intended full node will independently validate transactions and blocks. Plan
 
 1. **Consensus:** block format, proof verification, chain selection, issuance rules.
 2. **Ledger:** transaction format, signatures, inputs/outputs or account model, balances and supply accounting.
-3. **Networking:** peer discovery, message framing, relay, synchronization, rate limits.
+3. **Networking:** initial bounded message framing and envelope validation are implemented as a prototype; next specify network identity and payload schemas, then add authenticated connections, peer discovery, relay, synchronization, and rate limits.
 4. **Storage:** durable block and state database, crash recovery, migrations.
 5. **Wallet interface:** key generation, address encoding, signing, backup and recovery.
 
@@ -53,7 +53,7 @@ An experimental address codec encodes 32-byte Ed25519 public keys with a one-byt
 
 An experimental monetary conversion module now converts human-readable decimal amounts to integer atomic units and back using Python `Decimal`, avoiding binary floating-point arithmetic. Decimal precision is an explicit parameter, not a hardcoded network constant. An eight-decimal example is included only as a demonstration; ALAP's final decimal places remain undecided and are not a consensus rule. The module rejects excess fractional precision, non-finite or non-positive input amounts, invalid precision, and invalid atomic-unit values.
 
-The prototype still does not define ALAP decimal places or provide a production crash-recovery and database migration framework. SQLite block storage, online backup, integrity checks, and ordinary transaction/fee/coinbase replay remain experimental and are not a finalized protocol. The UTXO choice, signature integration, address format, and amount scale remain research models, not finalized protocol decisions.
+The prototype now includes an initial peer-message framing module: a four-byte length prefix, bounded UTF-8 JSON body, strict versioned envelope, duplicate-key rejection, and socket-like send/receive helpers. The supported message vocabulary anticipates handshake, peer exchange, liveness checks, header/block requests, and block announcements. No TCP peer server, peer discovery, authentication, encrypted transport, synchronization, or fork-choice logic has been implemented. The wire format is a working draft documented in NETWORK_PROTOCOL.md, not a finalized protocol. The prototype still does not define ALAP decimal places or provide a production crash-recovery and database migration framework. SQLite block storage, online backup, integrity checks, and ordinary transaction/fee/coinbase replay remain experimental and are not a finalized protocol. The UTXO choice, signature integration, address format, and amount scale remain research models, not finalized protocol decisions.
 
 ## 5. Wallet and identity direction (product-level, non-consensus)
 
@@ -81,8 +81,8 @@ Wallet integration must wait until the node API, transaction format, address sch
 
 1. **Specification:** settle transaction model, addresses, monetary issuance, consensus, and network protocol.
 2. **Core prototype:** block hashing, validation, deterministic serialization, and automated tests.
-3. **Ledger prototype:** compare UTXO and account-based models; define addresses and decimal units; review key derivation and signature encoding; validate configured network addresses, continue fault-injection and crash-recovery testing, formalize database migrations and backup-retention policy, and expand adversarial end-to-end ledger/reward/supply-cap tests.
-4. **Local multi-node testnet:** peer communication, propagation, synchronization, and fork handling.
+3. **Ledger prototype:** compare UTXO and account-based models; define addresses and decimal units; review key derivation and signature encoding; validate configured network addresses, continue fault-injection and crash-recovery testing, formalize database migrations and backup-retention policy, specify the peer handshake and payload schemas, and expand adversarial end-to-end ledger/reward/supply-cap tests.
+4. **Local multi-node testnet:** implement authenticated peer communication, propagation, synchronization, and fork handling after the message payload schemas and chain-selection rules are reviewed.
 5. **Public testnet:** adversarial testing, monitoring, and independent security review.
 6. **Mainnet decision:** only after stable rules, audits, and operational readiness.
 7. **Wallet integration:** first evaluate integration with established wallets after the node API, address format, and key-management design are stable; build a dedicated AHCHA wallet only if integration is impractical.
