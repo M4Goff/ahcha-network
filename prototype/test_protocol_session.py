@@ -101,6 +101,27 @@ class SecureProtocolSessionTests(unittest.TestCase):
             server.close()
             listener.close()
 
+
+    def test_new_block_announcement_is_consensus_validated_and_acknowledged(self):
+        listener, client_connection, server_connection = self._connect()
+        client = SecureProtocolSession(client_connection)
+        server = SecureProtocolSession(server_connection)
+        try:
+            record = block_to_record(self.bob_chain.blocks[1])
+            request_id = client.request_id()
+            client.send("new_block", request_id, {"block": record})
+            response = server.handle_once(self.alice_chain)
+            self.assertEqual(response["message_type"], "block_ack")
+            self.assertEqual(response["payload"]["status"], "accepted")
+            self.assertEqual(self.alice_chain.tip.block_hash, record["block_hash"])
+            received = client.receive()
+            self.assertEqual(received["request_id"], request_id)
+            self.assertEqual(received["payload"]["block_hash"], record["block_hash"])
+        finally:
+            client.close()
+            server.close()
+            listener.close()
+
     def test_invalid_block_does_not_change_chain(self):
         record = block_to_record(self.bob_chain.blocks[1])
         record["nonce"] += 1
