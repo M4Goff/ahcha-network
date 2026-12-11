@@ -1,4 +1,4 @@
-""""Experimental AHCHA transaction model and in-memory UTXO ledger.
+"""Experimental AHCHA transaction model and in-memory UTXO ledger.
 
 This research prototype uses Ed25519 signatures and a UTXO-style accounting
 model. It is NOT a finalized ALAP protocol and must not secure real value.
@@ -128,4 +128,3 @@ class UTXOLedger:
     def balance(self, owner_public_key: str) -> int:
         return sum(output.amount for output in self.utxos.values()
                    if output.owner_public_key == owner_public_key)
-"
