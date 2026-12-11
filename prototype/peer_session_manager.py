@@ -13,7 +13,7 @@ import threading
 from typing import Any
 
 from peer_auth import PeerIdentity
-from protocol_session import SecureProtocolSession, block_to_record
+from protocol_session import SecureProtocolSession, block_to_record, synchronize_from_peer
 from secure_peer_transport import (
     SecurePeerConnection,
     SecurePeerListener,
@@ -125,6 +125,7 @@ class PeerSessionManager:
         identity_private_key: Any,
         trusted_peer_public_keys: list[str] | tuple[str, ...],
         timeout: float = 5.0,
+        auto_sync: bool = True,
     ) -> str:
         connection = connect_secure_peer(
             host, port,
@@ -135,6 +136,21 @@ class PeerSessionManager:
             timeout=timeout,
         )
         try:
+            with self._lock:
+                if not self._started or self._stop.is_set():
+                    raise RuntimeError("peer session manager is not running")
+                if len(self._sessions) >= self.max_peers:
+                    raise ValueError("maximum concurrent peer count reached")
+                if connection.remote_identity.public_key in self._sessions:
+                    raise ValueError("a session for this peer identity already exists")
+            if not isinstance(auto_sync, bool):
+                raise ValueError("auto_sync must be a boolean")
+            if auto_sync:
+                synchronize_from_peer(
+                    SecureProtocolSession(connection),
+                    self.chain_manager,
+                    transaction_pool=self.transaction_pool,
+                )
             return self.add_connection(connection)
         except Exception:
             connection.close()
