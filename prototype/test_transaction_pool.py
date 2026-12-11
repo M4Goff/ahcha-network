@@ -69,7 +69,7 @@ class TransactionPoolTests(unittest.TestCase):
     def test_reconcile_removes_confirmed_transaction(self):
         record = self.payment(self.bob)
         self.pool.add_record(self.chain, record)
-        from transactions import transaction_from_record
+        from ahcha_node import transaction_from_record
         # Build a valid block including the pending payment and its miner fee claim.
         tx = transaction_from_record(record)
         miner_key = public_key_hex(self.carol)
