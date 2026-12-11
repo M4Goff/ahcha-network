@@ -1,6 +1,6 @@
 # AHCHA-NETWORK — Project Specification
 
-**Version:** 0.3 (working draft)  
+**Version:** 0.4 (working draft)  
 **Status:** Prototype stage  
 **Ecosystem:** AHCHA  
 **Currency:** ALAP  
@@ -47,7 +47,9 @@ The intended full node will independently validate transactions and blocks. Plan
 4. **Storage:** durable block and state database, crash recovery, migrations.
 5. **Wallet interface:** key generation, address encoding, signing, backup and recovery.
 
-The prototype experiments with deterministic block hashing and chain-link validation. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It now verifies input ownership with Ed25519 signatures using the Python `cryptography` library. A separate experimental `SupplyTracker` helper now checks positive integer issuance amounts against an explicitly configured cap and rejects over-cap issuance without mutating its total. It is not connected to blocks, coinbase transactions, mining rewards, or consensus, so the network does not yet enforce the intended 100,000,000 Ⱥ cap. The prototype still does not define user-facing addresses or decimal places, implement coinbase issuance, or persist ledger state. The UTXO choice and signature integration are research models, not finalized protocol decisions.
+The prototype experiments with deterministic block hashing and chain-link validation. A separate experimental ledger uses a UTXO-style transaction structure, integer atomic-unit amounts, deterministic transaction IDs, and in-memory double-spend prevention. It verifies input ownership with Ed25519 signatures using the Python `cryptography` library. A separate experimental `SupplyTracker` helper checks positive integer issuance amounts against an explicitly configured cap and rejects over-cap issuance without mutating its total. It is not connected to blocks, coinbase transactions, mining rewards, or consensus, so the network does not yet enforce the intended 100,000,000 Ⱥ cap.
+
+An experimental address codec now encodes 32-byte Ed25519 public keys with a one-byte address version and a Bech32m checksum. The human-readable prefix (HRP) must be supplied by the caller; no mainnet or testnet prefix has been selected. Decoding can enforce an expected HRP and supported versions. This codec is not yet integrated into transaction serialization, node validation, or a wallet, and is not a finalized address standard. The prototype still does not define ALAP decimal places, implement coinbase issuance, or persist ledger state. The UTXO choice, signature integration, and address format remain research models, not finalized protocol decisions.
 
 ## 5. Wallet and identity direction (product-level, non-consensus)
 
@@ -88,9 +90,10 @@ Wallet integration must wait until the node API, transaction format, address sch
 - Atomic-unit scale (decimal places) for ALAP; current prototypes use integer units without defining their conversion to Ⱥ.
 - Distribution of the preliminary 20,000,000 Ⱥ allocation.
 - Final transaction model and signature scheme (the current UTXO/Ed25519 implementation remains experimental).
-- On-chain address format and serialization; username-to-address resolution and registration rules.
+- Final on-chain address standard and network HRP/prefix; the current Bech32m codec is experimental.
+- Username-to-address resolution and registration rules.
 - Difficulty adjustment formula.
 - Node implementation language and supported platforms.
 - Governance, upgrades, and launch procedures.
 
-No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction and ledger code is experimental, uses an in-memory state only, and must not be used to store or transfer real value.
+No unresolved choice should silently become a consensus rule merely because it appears in prototype code. Current transaction, ledger, issuance, and address code is experimental, uses in-memory state where applicable, and must not be used to store or transfer real value.
