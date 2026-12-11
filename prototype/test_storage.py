@@ -96,13 +96,13 @@ class SQLiteBlockStoreTests(unittest.TestCase):
         chain = self.make_chain()
         store = SQLiteBlockStore(self.db_path)
         chain.save_to_store(store)
-        reopened = Chain.from_store(
-            store,
-            difficulty=2,
-            max_supply_units=300,
-            reward_schedule=self.schedule,
-        )
-        self.assertFalse(reopened.is_valid())
+        with self.assertRaises(ValueError):
+            Chain.from_store(
+                store,
+                difficulty=2,
+                max_supply_units=300,
+                reward_schedule=self.schedule,
+            )
 
     def test_store_cannot_be_initialized_twice(self):
         chain = self.make_chain()
