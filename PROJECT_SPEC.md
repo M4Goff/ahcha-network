@@ -29,12 +29,22 @@ Proof of Work (PoW) is the current direction for research, not a finalized conse
 
 The prototype currently uses SHA-256 and a leading-zero hexadecimal target solely to test block construction and chain validation. These are experimental scaffolding, not approved production consensus rules.
 
-Before a test network can be considered meaningful, the project must specify and review:
+Current executable prototype rules:
+- Every block uses the chain's configured fixed hexadecimal leading-zero difficulty (currently limited to 0–6 for the mining helper).
+- Under this fixed target model, each non-genesis block contributes provisional work of `16 ** difficulty`; the chain manager selects the branch with greatest cumulative work and uses the lexicographically larger tip hash as a deterministic equal-work tie-break.
+- A block timestamp must be strictly greater than the median timestamp of up to the 11 immediately preceding blocks (median-time-past). This is deterministic during historical replay and does not require local wall-clock agreement.
+- The current rule does not yet reject timestamps too far in the future at network admission. That is a separate contextual policy still to be specified.
+- Reward schedule and supply caps are configurable prototype parameters, not final ALAP monetary policy.
+
+These rules are a research baseline only. They do not constitute finalized AHCHA consensus.
+
+Before a public test network can be considered meaningful, the project must specify and review:
 - PoW algorithm and security rationale.
-- Difficulty adjustment and retarget limits.
-- Block reward and issuance schedule.
+- Deterministic difficulty adjustment, retarget interval, clamps, and integer arithmetic.
+- Genesis parameters and network identity.
+- Final block reward, issuance schedule, and the intended 80,000,000 Ⱥ mining allocation.
 - Transaction fees and miner reward accounting.
-- Block limits, timestamps, and reorganization rules.
+- Block weight/size, future-time admission policy, and reorganization rules.
 - Exact enforcement of the 100,000,000 Ⱥ cap.
 
 ## 4. Node architecture
