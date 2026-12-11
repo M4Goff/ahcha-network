@@ -15,8 +15,10 @@ class PowSimulationTests(unittest.TestCase):
                            hashrate_changes=[HashrateChange(1, 2)])
         self.assertEqual(history[10]["target"], POW_LIMIT // 16)
         self.assertEqual(history[11]["target"], POW_LIMIT // 32)
-        self.assertEqual(history[20]["timestamp"] - history[10]["timestamp"], 600)
-        self.assertEqual(history[21]["timestamp"] - history[20]["timestamp"], 60)
+        # Integer-second ceiling plus floor-rounded target can add one second
+        # per block in this deliberately deterministic expected-time model.
+        self.assertEqual(history[20]["timestamp"] - history[10]["timestamp"], 610)
+        self.assertEqual(history[21]["timestamp"] - history[20]["timestamp"], 61)
 
     def test_half_hashrate_is_compensated_after_retarget(self):
         base = POW_LIMIT // 64
