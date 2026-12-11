@@ -9,6 +9,7 @@ experimental and must be replaced/reviewed before a public network.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import threading
 from typing import Any
 
 from ahcha_node import Block, Chain
@@ -47,6 +48,7 @@ class ChainManager:
                 raise ValueError(f"{name} must be a positive integer")
         if max_retained_blocks < len(chain.blocks):
             raise ValueError("retained-block limit is smaller than the active chain")
+        self._lock = threading.RLock()
         self.chain = Chain(
             difficulty=chain.difficulty,
             max_supply_units=chain.max_supply_units,
@@ -62,11 +64,13 @@ class ChainManager:
 
     @property
     def retained_block_count(self) -> int:
-        return len(self._blocks)
+        with self._lock:
+            return len(self._blocks)
 
     @property
     def active_chain(self) -> Chain:
-        return self.chain
+        with self._lock:
+            return self.chain
 
     def _path_to_genesis(self, tip: Block) -> list[Block]:
         reverse_path = [tip]
@@ -127,6 +131,10 @@ class ChainManager:
         return cls.chainwork(chain), chain.tip.block_hash
 
     def add_block(self, block: Block) -> ChainUpdate:
+        with self._lock:
+            return self._add_block_unlocked(block)
+
+    def _add_block_unlocked(self, block: Block) -> ChainUpdate:
         old_tip = self.chain.tip.block_hash
         old_chain = self.chain
         if isinstance(block, Block) and block.block_hash in self._blocks:
@@ -172,9 +180,14 @@ class ChainManager:
         )
 
     def get_block(self, block_hash: str) -> Block | None:
-        return self._blocks.get(block_hash)
+        with self._lock:
+            return self._blocks.get(block_hash)
 
     def locator(self, limit: int = 32) -> list[str]:
+        with self._lock:
+            return self._locator_unlocked(limit)
+
+    def _locator_unlocked(self, limit: int = 32) -> list[str]:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 32:
             raise ValueError("locator limit must be between 1 and 32")
         blocks = self.chain.blocks
@@ -190,6 +203,10 @@ class ChainManager:
         return [blocks[i].block_hash for i in indexes]
 
     def blocks_after(self, locator: list[str], limit: int = 200) -> list[Block]:
+        with self._lock:
+            return self._blocks_after_unlocked(locator, limit)
+
+    def _blocks_after_unlocked(self, locator: list[str], limit: int = 200) -> list[Block]:
         if not isinstance(locator, list) or not 1 <= len(locator) <= 32:
             raise ValueError("locator must contain 1-32 hashes")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
