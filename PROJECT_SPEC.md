@@ -36,6 +36,25 @@ Current executable prototype rules:
 - The current rule does not yet reject timestamps too far in the future at network admission. That is a separate contextual policy still to be specified.
 - Reward schedule and supply caps are configurable prototype parameters, not final ALAP monetary policy.
 
+### Numeric-target PoW and difficulty-adjustment draft (not activated)
+
+A separate deterministic design module has been added in `prototype/pow_consensus.py`, with shared JSON vectors in `consensus/pow_retarget_vectors.json` and tests in `prototype/test_pow_consensus.py`. This is a candidate design only. The existing `Block`, `Chain`, mining helper, and fork-choice code still use the legacy fixed leading-zero difficulty and have not been migrated.
+
+Draft parameters and arithmetic:
+- Interpret each SHA-256 block hash as an unsigned 256-bit big-endian integer. A proof is valid when `hash_integer <= target`; equality is valid.
+- Encode target canonically as exactly 64 lowercase hexadecimal characters. The permitted numeric range is 1 through `2^256 - 1`.
+- The configured network PoW limit is the maximum permitted target. A parent target above that limit is invalid.
+- Target block spacing: 60 seconds. Retarget interval: 10 timestamp intervals, or 600 seconds.
+- The first retarget applies to candidate height 11, using the timestamp difference between parent height 10 and ancestor height 0. Subsequent retargets apply at heights 21, 31, and so on. Other candidate heights inherit the parent's target unchanged.
+- Actual elapsed time is clamped to 150 through 2,400 seconds (one quarter to four times the target timespan).
+- At a retarget, compute `new_target = floor(parent_target * clamped_elapsed / 600)`, then clamp to the inclusive range [1, network_pow_limit]. All arithmetic is integer-only; division rounds down.
+- Per-block work is `floor(2^256 / (target + 1))`. Chain selection must sum this work over non-genesis blocks, rather than using `16 ** difficulty`.
+- Retarget calculation is based only on the candidate branch's validated parent history, never on local wall-clock time or another branch's timestamps.
+
+The 10-block interval and 4x/¼x clamps are proposed engineering parameters, not user-approved permanent network constants. They need simulation against expected hashrate changes, timestamp manipulation, short-chain behavior, and multi-implementation test vectors. The shared vectors currently cover unchanged target, exact timespan, minimum clamp, and maximum clamp.
+
+The new module is deliberately isolated. It is not yet connected to block serialization, block hashing, mining, chain validation, cumulative-work fork choice, persistence, or peer synchronization. Activating it requires a versioned block-header/consensus migration, a fixed genesis/network PoW limit, validation of every historical target transition, and a coordinated protocol activation rule. Legacy and numeric-target blocks must never be silently accepted as interchangeable.
+
 These rules are a research baseline only. They do not constitute finalized AHCHA consensus.
 
 Before a public test network can be considered meaningful, the project must specify and review:
@@ -106,7 +125,7 @@ Wallet integration must wait until the node API, transaction format, address sch
 - Final transaction model and signature scheme (the current UTXO/Ed25519 implementation remains experimental).
 - Final on-chain address standard and network HRP/prefix; the current Bech32m codec is experimental.
 - Username-to-address resolution and registration rules.
-- Difficulty adjustment formula.
+- Final decision on the proposed 10-interval retarget window and ¼x–4x clamps after simulation and independent review.
 - Node implementation language and supported platforms.
 - Governance, upgrades, and launch procedures.
 
