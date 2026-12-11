@@ -1,0 +1,39 @@
+{
+  "format": "ahcha-pow-mtp-timestamp-stress-v1-draft",
+  "note": "Synthetic deterministic stress vectors only. Each timestamp is greater than the median of the previous up-to-11 timestamps. These vectors demonstrate that MTP alone does not cap forward timestamp drift; they do not define an activated consensus rule.",
+  "parameters": {
+    "target_spacing_seconds": 60,
+    "retarget_interval": 10,
+    "target_timespan_seconds": 600,
+    "minimum_clamped_timespan_seconds": 150,
+    "maximum_clamped_timespan_seconds": 2400,
+    "base_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "blocks": 21
+  },
+  "vectors": [
+    {
+      "name": "mtp_compliant_nominal_60_second_timestamp_step",
+      "timestamp_advance_per_block": 60,
+      "blocks": 21,
+      "base_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "height_11_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "height_21_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "mtp_compliant_120_second_timestamp_step",
+      "timestamp_advance_per_block": 120,
+      "blocks": 21,
+      "base_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "height_11_target_hex": "01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+      "height_21_target_hex": "03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc"
+    },
+    {
+      "name": "mtp_compliant_2400_second_timestamp_step",
+      "timestamp_advance_per_block": 2400,
+      "blocks": 21,
+      "base_target_hex": "00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "height_11_target_hex": "03fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc",
+      "height_21_target_hex": "0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0"
+    }
+  ]
+}
