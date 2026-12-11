@@ -95,3 +95,16 @@ The prototype now includes `prototype/peer_auth.py`, using the established Ed255
 - A bounded in-memory `ReplayGuard` rejects reuse of recent challenges. Session code must consume each challenge exactly once and define safe persistence/eviction behavior across reconnects.
 
 These are cryptographic primitives and unit tests, not yet an authenticated TCP handshake. The current `peer_transport.py` still performs only the unauthenticated hello exchange. Do not expose it to untrusted networks or treat a self-presented public key as a trusted peer: a deployment needs an out-of-band trust/pinning or reviewed peer-admission policy, integration of both challenge directions into the live session, strict handshake timeouts, and independent security review. Authentication does not encrypt traffic; authenticated encryption and session-key establishment remain a separate next milestone.
+
+
+## Secure-channel primitives milestone (transport integration pending)
+
+Added `prototype/secure_transport.py` and `prototype/test_secure_transport.py`:
+
+- Fresh per-connection X25519 ephemeral key pairs.
+- Canonical handshake transcript binding network ID, genesis hash, both pinned Ed25519 identities, both ephemeral public keys, and independent random nonces.
+- Both peers must sign and verify that exact transcript with their Ed25519 identity keys before accepting the session.
+- HKDF-SHA256 derives independent directional keys from the X25519 shared secret and transcript hash.
+- ChaCha20-Poly1305 protects records with transcript- and direction-bound associated data and strict ordered sequence numbers; replay, reordering, and tampering are rejected.
+
+This is a set of cryptographic building blocks, not yet a live TCP secure handshake. The application must verify both signatures against identities obtained from a trusted pinning/admission mechanism before calling `derive_secure_channels`. Ephemeral keys must never be reused. The channel currently requires ordered delivery and has no key-update/rekey protocol. Do not expose the existing plaintext TCP transport to untrusted networks. Production use requires a complete handshake state machine, protocol framing integration, limits/timeouts, key storage policy, interoperability tests, fuzzing, and independent cryptographic review.
