@@ -1,8 +1,9 @@
 """Application protocol over authenticated encrypted AHCHA peer sessions.
 
-This layer converts the existing bounded JSON wire protocol to encrypted records
-and implements a deliberately small request/response dispatcher. It does not
-implement fork choice or automatic chain reorganization.
+This layer carries bounded JSON messages over authenticated encrypted records.
+Fork choice is provided by ChainManager; transaction relay uses a separately
+configured bounded TransactionPool. Network-wide discovery and orchestration
+remain separate prototype components.
 """
 from __future__ import annotations
 
@@ -97,7 +98,7 @@ class SecureProtocolSession:
     def request_id(self) -> str:
         return secrets.token_hex(16)
 
-    def handle_once(self, chain: Any) -> dict[str, Any]:
+    def handle_once(self, chain: Any, transaction_pool: Any = None) -> dict[str, Any]:
         """Handle one supported request and return the response envelope."""
         request = self.receive()
         kind = request["message_type"]
@@ -136,12 +137,29 @@ class SecureProtocolSession:
             if manager is not None:
                 update = manager.add_block(block_from_record(payload["block"]))
                 status = "accepted" if update.accepted else "duplicate"
+                if update.active_chain_changed and transaction_pool is not None:
+                    transaction_pool.reconcile(manager.active_chain)
             else:
                 appended = append_validated_block(chain, payload["block"])
                 status = "accepted" if appended else "duplicate"
             response = make_message(
                 "block_ack", request_id,
                 {"block_hash": payload["block"]["block_hash"], "status": status},
+            )
+        elif kind == "tx_relay":
+            if transaction_pool is None:
+                raise ValueError("transaction relay requires a configured transaction pool")
+            status = transaction_pool.add_record(active_chain, payload["transaction"])
+            response = make_message(
+                "tx_ack", request_id,
+                {"txid": payload["transaction"]["txid"], "status": status},
+            )
+        elif kind == "get_transactions":
+            if transaction_pool is None:
+                raise ValueError("transaction retrieval requires a configured transaction pool")
+            records = transaction_pool.get_records(payload["txids"])
+            response = make_message(
+                "transactions", request_id, {"transactions": records}
             )
         else:
             raise ValueError(f"message type is not a supported request: {kind}")
