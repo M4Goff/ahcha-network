@@ -72,6 +72,23 @@ def calculate_next_target(
     if not previous_blocks:
         raise ValueError("previous_blocks must include the parent block")
 
+    # Validate a contiguous branch-local history window. A consensus function
+    # must not silently accept reordered, duplicated, or skipped heights.
+    previous_heights = []
+    for block in previous_blocks:
+        height = _field(block, "height")
+        timestamp = _field(block, "timestamp")
+        target = _field(block, "target")
+        if height < 0:
+            raise ValueError("block height must be non-negative")
+        _validate_timestamp(timestamp)
+        validate_target(target)
+        if target > pow_limit:
+            raise ValueError("history target exceeds the configured proof-of-work limit")
+        if previous_heights and height != previous_heights[-1] + 1:
+            raise ValueError("previous_blocks must be in strictly contiguous height order")
+        previous_heights.append(height)
+
     parent = previous_blocks[-1]
     parent_height = _field(parent, "height")
     parent_timestamp = _field(parent, "timestamp")
