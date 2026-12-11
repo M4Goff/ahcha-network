@@ -134,16 +134,26 @@ The authenticated encrypted TCP transport is wired to the application dispatcher
 
 `prototype/transaction_pool.py` maintains a bounded in-memory UTXO transaction pool. Incoming records are parsed, transaction IDs checked, and signatures, ownership, spendability, output totals, and pending conflicts validated by replaying the active chain state plus pending transactions. The pool supports bounded retrieval, block-template selection, and reconciliation after a chain change. The encrypted protocol supports `tx_relay`, `get_transactions`, `transactions`, and `tx_ack`.
 
-This is not a persistent mempool, fee market, transaction replacement policy, privacy-preserving relay, or complete multi-hop gossip protocol. The UTXO transaction and Ed25519 signing model remain experimental.
+The pool is not persistent and does not define a fee market, transaction replacement policy, or privacy-preserving relay. The peer manager now rebroadcasts newly accepted transactions and blocks to connected peers while excluding the source peer; duplicate detection stops simple relay loops. This is a basic gossip prototype, not a production propagation protocol. The UTXO transaction and Ed25519 signing model remain experimental.
 
 ## Concurrent peer session management
 
 `prototype/peer_session_manager.py` accepts multiple pinned authenticated peers and assigns each session a bounded worker thread. It enforces a configurable maximum peer count, rejects duplicate peer identities, applies an idle timeout, and closes sessions during shutdown. Outbound authenticated connections can be registered through the same manager.
 
-The manager currently serves inbound requests; it does not yet implement autonomous discovery, reconnect/backoff, a full-duplex request multiplexer, periodic heartbeat scheduling, peer reputation, or comprehensive per-peer bandwidth and CPU quotas. These gaps remain before production use.
+The manager serves inbound requests concurrently and rebroadcasts newly accepted blocks and transactions to other connected peers. It does not yet implement autonomous discovery, reconnect/backoff, a full-duplex request multiplexer, periodic heartbeat scheduling, peer reputation, or comprehensive per-peer bandwidth and CPU quotas. These gaps remain before production use.
 
 ## Security and verification status
 
 The new fork-choice, synchronization, transaction-pool, transaction-relay, and concurrent-session tests are part of the repository test suite. A recent CI run exposed one test import error in the transaction-pool reconciliation test; that import has been corrected. The corrected revision's CI result must be checked before describing the suite as passing. No independent security audit, external interoperability review, fuzzing campaign, or production load test has yet been completed.
 
 The old plaintext `prototype/peer_transport.py` remains loopback-only. No prototype transport or consensus component is approved for public-network deployment or real-value use.
+
+## Local load-test harness
+
+`prototype/load_test.py` runs a repeatable loopback benchmark over authenticated encrypted TCP sessions. It accepts configurable peer and ping counts and reports completed/failed messages, throughput, mean latency, and p50/p95 latency. Example:
+
+```bash
+python prototype/load_test.py --peers 8 --messages 250
+```
+
+The CI suite includes a small two-peer encrypted concurrency smoke test. This is not a full network capacity test: it does not model internet latency, packet loss, adversarial peers, large-scale block propagation, sustained transaction gossip, CPU/memory ceilings, or multi-hour soak behavior. Those tests still need a controlled multi-machine testnet and an independent test plan.
