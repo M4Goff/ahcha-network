@@ -82,6 +82,49 @@ def append_validated_block(chain: Any, record: dict[str, Any]) -> Any:
     return True
 
 
+
+def synchronize_from_peer(
+    session: "SecureProtocolSession",
+    manager: Any,
+    *,
+    batch_size: int = 200,
+    max_batches: int = 100,
+) -> int:
+    """Download and fully validate the peer's active branch using block locators.
+
+    The peer response currently carries full block records in the headers field.
+    Every received block is independently checked by ChainManager before storage.
+    """
+    from chain_manager import ChainManager
+    if not isinstance(manager, ChainManager):
+        raise ValueError("synchronization requires a ChainManager")
+    if not isinstance(batch_size, int) or isinstance(batch_size, bool) or not 1 <= batch_size <= 200:
+        raise ValueError("batch_size must be between 1 and 200")
+    if not isinstance(max_batches, int) or isinstance(max_batches, bool) or not 1 <= max_batches <= 100:
+        raise ValueError("max_batches must be between 1 and 100")
+
+    accepted = 0
+    for _ in range(max_batches):
+        request_id = session.request_id()
+        session.send(
+            "get_headers", request_id,
+            {"locator": manager.locator(), "limit": batch_size},
+        )
+        response = session.receive()
+        if response["request_id"] != request_id or response["message_type"] != "headers":
+            raise ValueError("peer returned an unexpected synchronization response")
+        records = response["payload"]["headers"]
+        if not records:
+            return accepted
+        for record in records:
+            update = manager.add_block(block_from_record(record))
+            if update.accepted:
+                accepted += 1
+        if len(records) < batch_size:
+            return accepted
+    raise ValueError("synchronization exceeded the configured batch limit")
+
+
 class SecureProtocolSession:
     """Message protocol adapter over SecurePeerConnection."""
 
