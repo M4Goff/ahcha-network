@@ -51,6 +51,53 @@
       "anchor_timestamp": 0,
       "parent_target_hex": "0fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
       "expected_target_hex": "3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc"
+    },
+    {
+      "name": "integer_rounding_is_floor",
+      "candidate_height": 11,
+      "parent_height": 10,
+      "parent_timestamp": 1000,
+      "anchor_height": 0,
+      "anchor_timestamp": 850,
+      "parent_target_hex": "00000000000000000000000000000000000000000000000000000000000003e9",
+      "expected_target_hex": "00000000000000000000000000000000000000000000000000000000000000fa"
+    }
+  ],
+  "hash_vectors": [
+    {
+      "name": "hash_below_target",
+      "target_hex": "0000000000000000000000000000000000000000000000000000000000001234",
+      "hash_hex": "0000000000000000000000000000000000000000000000000000000000001233",
+      "valid": true
+    },
+    {
+      "name": "hash_equal_target",
+      "target_hex": "0000000000000000000000000000000000000000000000000000000000001234",
+      "hash_hex": "0000000000000000000000000000000000000000000000000000000000001234",
+      "valid": true
+    },
+    {
+      "name": "hash_above_target",
+      "target_hex": "0000000000000000000000000000000000000000000000000000000000001234",
+      "hash_hex": "0000000000000000000000000000000000000000000000000000000000001235",
+      "valid": false
+    }
+  ],
+  "work_vectors": [
+    {
+      "name": "maximum_target",
+      "target_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected_work": "1"
+    },
+    {
+      "name": "half_range_target",
+      "target_hex": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "expected_work": "2"
+    },
+    {
+      "name": "minimum_target",
+      "target_hex": "0000000000000000000000000000000000000000000000000000000000000001",
+      "expected_work": "57896044618658097711785492504343953926634992332820282019728792003956564819968"
     }
   ]
 }
