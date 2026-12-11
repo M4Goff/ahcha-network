@@ -7,11 +7,12 @@ or production-grade abuse scoring.
 from __future__ import annotations
 
 import socket
+import secrets
 import threading
 from typing import Any
 
 from peer_auth import PeerIdentity
-from protocol_session import SecureProtocolSession
+from protocol_session import SecureProtocolSession, block_to_record
 from secure_peer_transport import (
     SecurePeerConnection,
     SecurePeerListener,
@@ -141,7 +142,12 @@ class PeerSessionManager:
         session = SecureProtocolSession(connection)
         try:
             while not self._stop.is_set():
-                session.handle_once(self.chain_manager, self.transaction_pool)
+                session.handle_once(
+                    self.chain_manager,
+                    self.transaction_pool,
+                    on_block=lambda record: self._relay_block_record(record, exclude_peer=peer_id),
+                    on_transaction=lambda record: self._relay_transaction_record(record, exclude_peer=peer_id),
+                )
         except (ConnectionError, OSError, TimeoutError, ValueError, PermissionError):
             pass
         finally:
@@ -150,6 +156,63 @@ class PeerSessionManager:
                 if self._sessions.get(peer_id) is connection:
                     self._sessions.pop(peer_id, None)
                     self._workers.pop(peer_id, None)
+
+
+    def _send_to_peers(
+        self,
+        message_type: str,
+        payload: dict[str, Any],
+        *,
+        exclude_peer: str | None = None,
+    ) -> dict[str, bool]:
+        with self._lock:
+            peers = [
+                (peer_id, connection)
+                for peer_id, connection in self._sessions.items()
+                if peer_id != exclude_peer
+            ]
+        results: dict[str, bool] = {}
+        failed = []
+        for peer_id, connection in peers:
+            try:
+                SecureProtocolSession(connection).send(
+                    message_type, secrets.token_hex(16), payload
+                )
+                results[peer_id] = True
+            except Exception:
+                results[peer_id] = False
+                failed.append(peer_id)
+        for peer_id in failed:
+            self.disconnect(peer_id)
+        return results
+
+    def _relay_transaction_record(
+        self, record: dict[str, Any], *, exclude_peer: str | None = None
+    ) -> dict[str, bool]:
+        return self._send_to_peers(
+            "tx_relay", {"transaction": record}, exclude_peer=exclude_peer
+        )
+
+    def _relay_block_record(
+        self, record: dict[str, Any], *, exclude_peer: str | None = None
+    ) -> dict[str, bool]:
+        return self._send_to_peers(
+            "new_block", {"block": record}, exclude_peer=exclude_peer
+        )
+
+    def broadcast_transaction(self, record: dict[str, Any]) -> dict[str, bool]:
+        if self.transaction_pool is None:
+            raise ValueError("broadcasting transactions requires a configured transaction pool")
+        self.transaction_pool.add_record(self.chain_manager.active_chain, record)
+        return self._relay_transaction_record(record)
+
+    def broadcast_block(self, block: Any) -> dict[str, bool]:
+        update = self.chain_manager.add_block(block)
+        if not update.accepted:
+            return {}
+        if update.active_chain_changed and self.transaction_pool is not None:
+            self.transaction_pool.reconcile(self.chain_manager.active_chain)
+        return self._relay_block_record(block_to_record(block))
 
     def disconnect(self, peer_id: str) -> bool:
         with self._lock:
