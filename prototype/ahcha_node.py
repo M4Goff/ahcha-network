@@ -235,67 +235,41 @@ class Chain:
     def replay_state(self) -> UTXOLedger:
         """Replay all reward-schedule blocks into a fresh UTXO ledger.
 
-        This is an experimental full-state replay, not a persistent database.
+        The chain is validated first; state is then rebuilt from genesis.
+        This remains an in-memory research prototype, not persistent storage.
         """
         if self.reward_schedule is None:
             raise ValueError("UTXO replay requires an explicit mining reward schedule")
         if not self.is_valid():
             raise ValueError("Cannot replay an invalid chain")
         ledger = UTXOLedger()
+        total_mined = 0
         for block in self.blocks[1:]:
             fees = 0
             coinbase = None
-            seen_txids = set()
             for item in block.data:
                 if item.get("type") == "transaction":
                     if coinbase is not None:
                         raise ValueError("ordinary transactions must precede coinbase")
-                    transaction = transaction_from_record(item)
-                    if transaction.txid in seen_txids:
-                        raise ValueError("duplicate transaction ID in block")
-                    seen_txids.add(transaction.txid)
-                    fees += ledger.apply(transaction)
+                    fees += ledger.apply(transaction_from_record(item))
                 elif item.get("type") == "coinbase":
                     if coinbase is not None:
                         raise ValueError("block contains multiple coinbase records")
-                    outputs = tuple(
-                        TxOutput(output["owner_public_key"], output["amount"])
-                        for output in item["outputs"]
+                    coinbase = CoinbaseTransaction(
+                        item["height"],
+                        tuple(
+                            TxOutput(output["owner_public_key"], output["amount"])
+                            for output in item["outputs"]
+                        ),
                     )
-                    coinbase = CoinbaseTransaction(item["height"], outputs)
-                    if coinbase.to_record() != item:
-                        raise ValueError("coinbase record does not match canonical contents")
             if coinbase is not None:
                 subsidy_limit = self.reward_schedule.claimable_units(
-                    block.height,
-                    sum(
-                        coinbase_amount(previous.data, previous.height)
-                        - sum(
-                            output["amount"] for record in previous.data
-                            if record.get("type") == "coinbase"
-                            for output in record.get("outputs", [])
-                        )
-                        for previous in ()
-                    ),
+                    block.height, total_mined
                 )
-                # The validated chain's coinbase subsidy is recomputed below;
-                # fees are existing value and never count as new issuance.
-                already_mined = 0
-                for previous in self.blocks[1:block.height]:
-                    prior_total = coinbase_amount(previous.data, previous.height)
-                    prior_fees = 0
-                    prior_ledger = UTXOLedger()
-                    del prior_ledger
-                    # The chain validator has already established the subsidy
-                    # bound; replay_state only needs the per-block fee allowance.
-                    already_mined += min(
-                        prior_total,
-                        self.reward_schedule.subsidy_for_height(previous.height),
-                    )
-                subsidy_limit = self.reward_schedule.claimable_units(
-                    block.height, already_mined
+                subsidy_created, _fees_claimed = ledger.apply_coinbase(
+                    coinbase, subsidy_limit, fees
                 )
-                ledger.apply_coinbase(coinbase, subsidy_limit, fees)
+                total_mined += subsidy_created
         return ledger
 
     def is_valid(self) -> bool:
