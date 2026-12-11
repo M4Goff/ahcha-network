@@ -6,9 +6,8 @@ authenticate peers, or establish consensus rules.
 from __future__ import annotations
 
 import json
-import socket
 import struct
-from typing import Any, BinaryIO
+from typing import Any
 
 PROTOCOL_VERSION = 1
 MAX_MESSAGE_BYTES = 1_048_576
