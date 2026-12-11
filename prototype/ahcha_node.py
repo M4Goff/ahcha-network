@@ -65,21 +65,38 @@ def issuance_amount(data: tuple[dict[str, Any], ...]) -> int:
     return amount
 
 
-def coinbase_amount(data: tuple[dict[str, Any], ...]) -> int:
-    """Validate the prototype coinbase record and return its subsidy amount."""
+def coinbase_amount(data: tuple[dict[str, Any], ...], height: int) -> int:
+    """Validate a serialized coinbase output set and return its total amount."""
     records = [item for item in data if item.get("type") == "coinbase"]
     if len(records) > 1:
         raise ValueError("A block may contain at most one coinbase record")
     if not records:
         return 0
     record = records[0]
-    recipient = record.get("recipient")
-    amount = record.get("amount_units")
-    if not isinstance(recipient, str) or not recipient.strip():
-        raise ValueError("coinbase recipient must be a non-empty string")
-    if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
-        raise ValueError("coinbase amount_units must be a positive integer")
-    return amount
+    if record.get("height") != height:
+        raise ValueError("coinbase height must match its containing block")
+    outputs = record.get("outputs")
+    if not isinstance(outputs, list) or not outputs:
+        raise ValueError("coinbase must contain one or more outputs")
+    total = 0
+    normalized_outputs = []
+    for output in outputs:
+        if not isinstance(output, dict):
+            raise ValueError("coinbase output must be an object")
+        public_key = output.get("owner_public_key")
+        amount = output.get("amount")
+        if (not isinstance(public_key, str) or len(public_key) != 64
+                or any(char not in "0123456789abcdef" for char in public_key)):
+            raise ValueError("coinbase output owner must be a 32-byte lowercase Ed25519 public key")
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            raise ValueError("coinbase output amount must be a positive integer")
+        total += amount
+        normalized_outputs.append({"owner_public_key": public_key, "amount": amount})
+    payload = {"type": "coinbase", "height": height, "outputs": normalized_outputs}
+    expected_txid = hashlib.sha256(canonical_json(payload)).hexdigest()
+    if record.get("txid") != expected_txid:
+        raise ValueError("coinbase transaction ID does not match its contents")
+    return total
 
 
 def mine_block(
@@ -206,7 +223,7 @@ class Chain:
                 else:
                     if any(item.get("type") == "issuance" for item in block.data):
                         return False
-                    amount = coinbase_amount(block.data)
+                    amount = coinbase_amount(block.data, block.height)
                     if amount:
                         allowed = self.reward_schedule.claimable_units(
                             block.height, total_mined
