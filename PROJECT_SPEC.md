@@ -282,7 +282,7 @@ The experiment compares:
 - `mtp_floor` (choose MTP+1), `max_forward` (choose the maximum allowed forward proposal), and `greedy_estimator` (search the permitted candidate timestamps to maximize the selected estimator over the partial current window);
 - all four elapsed-time estimators.
 
-The reference sweep is configured for 250 paired random seeds per configuration, 400 blocks per run, and a 600-second per-attacker-block forward proposal budget. The greedy search evaluates the exact lower/actual/upper candidates plus a 60-second grid. Metrics include MTP validity, timestamp lead, final target multiplier, and median/P90 block-count and simulated-time recovery after the 50% hash-rate drop. Recovery means first entering a +/-20% band around twice the base target; it is a diagnostic definition, not a network service guarantee.
+The reference sweep is configured for 250 paired random seeds per configuration, 160 blocks per run, a 50% hash-rate drop beginning at height 81, and a 600-second per-attacker-block forward proposal budget. The greedy search evaluates the exact lower/actual/upper candidates plus a 60-second grid. Metrics include MTP validity, timestamp lead, final target multiplier, and median/P90 block-count and simulated-time recovery after the 50% hash-rate drop. Recovery means first entering a +/-20% band around twice the base target after height 81; it is a diagnostic definition, not a network service guarantee.
 
 Important interpretation:
 - MTP has no upper timestamp bound. Therefore an attacker-controlled endpoint under the raw endpoint estimator has no finite maximum influence unless some separate upper-time rule exists. The 600-second budget is an experimental constraint, not a currently adopted AHCHA consensus rule.
