@@ -4,6 +4,7 @@ import unittest
 
 from pow_bounded_influence_sweep import (
     run_bounded_influence_sweep,
+    run_movement_cap_sweep,
     simulate_bounded_sweep_run,
 )
 
@@ -54,6 +55,18 @@ class BoundedInfluenceSweepTests(unittest.TestCase):
                 strategy="mtp_floor", drop_height=80,
             )
             self.assertTrue(result["mtp_valid"])
+
+
+    def test_movement_cap_sensitivity_reference_sweep(self):
+        report = run_movement_cap_sweep()
+        self.assertEqual(report["seeds"], 250)
+        self.assertEqual(report["configuration_count"], 36)
+        self.assertEqual(report["total_runs"], 9000)
+        self.assertTrue(all(row["samples"] == 250 for row in report["configurations"]))
+        self.assertTrue(all(row["sustained_recovery_runs"] <= 250 for row in report["configurations"]))
+        print("AHCHA_MOVEMENT_CAP_SWEEP=" + json.dumps(
+            report, sort_keys=True, separators=(",", ":")
+        ))
 
     def test_reference_sweep_contract(self):
         report = run_bounded_influence_sweep()
