@@ -375,3 +375,17 @@ A separate paired sweep compares:
 - persistent recovery through the end of the simulated chain, final target multiplier, and final-20 actual block interval.
 
 This is a parameter sensitivity experiment only. A lower per-period movement cap can slow both attacker-driven drift and legitimate adaptation. It cannot by itself establish a global cumulative bound because repeated adjustments can still compound over enough windows. No cap value is approved.
+
+
+### Persistent-recovery results from corrected sweep (2026-12-12)
+
+The corrected 37,500-run sweep completed successfully in CI. The full prototype test suite passed (250 tests). Persistent recovery is stricter than transient recovery: after entering the +/-20% target band, the target must stay there through the end of the 160-block run, with a full retarget window of confirmation.
+
+For the bounded-influence estimator at 50% attacker share, selected persistent-recovery counts out of 250 runs were:
+- MTP-floor under-reporting: 3/250, 3/250, and 121/250 for windows 10, 20, and 40.
+- Repeated +120-second forward bias: 26/250, 14/250, and 182/250.
+- Repeated +600-second forward bias: 0/250, 0/250, and 11/250.
+
+For the honest 0% attacker control, persistent recovery counts were 135/250, 178/250, and 164/250 for windows 10, 20, and 40.
+
+These results confirm that the earlier transient-recovery counts overstated robust recovery under ongoing timestamp manipulation. The 40-block window is less affected in some scenarios but reacts more slowly and is not uniformly safe. No window or estimator is approved.
