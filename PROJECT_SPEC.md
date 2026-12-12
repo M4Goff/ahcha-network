@@ -389,3 +389,16 @@ For the bounded-influence estimator at 50% attacker share, selected persistent-r
 For the honest 0% attacker control, persistent recovery counts were 135/250, 178/250, and 164/250 for windows 10, 20, and 40.
 
 These results confirm that the earlier transient-recovery counts overstated robust recovery under ongoing timestamp manipulation. The 40-block window is less affected in some scenarios but reacts more slowly and is not uniformly safe. No window or estimator is approved.
+
+
+### Movement-cap sensitivity results (2026-12-12)
+
+The 9,000-run movement-cap sweep completed in CI successfully. Its machine-readable results are stored in consensus/pow_bounded_influence_movement_cap_results.json.
+
+Key findings:
+- A 125% per-retarget cap with a 40-block window gives high persistent-recovery counts under the three 50% attacker strategies (231/250 MTP-floor, 217/250 +120s, 248/250 +600s), and final target medians near 1.8x–1.95x. However, the honest 0% control with the same 40-block window and 125% cap persistently recovered in only 1/250 runs; its median final target was 1.24x and final-20 interval 94.75s. This is an unacceptable honest-recovery trade-off.
+- At 125% with 10- or 20-block windows, honest persistent recovery is much better (170/250 and 186/250), but 50% attacks remain damaging. For example, at window 10, MTP-floor and +600s attacks persistently recovered in only 2/250 and 0/250 runs, with final target medians 5.13x and 5.72x.
+- Raising the cap to 150% or 200% did not resolve the conflict. Under 50% +600s forward bias, persistent recovery remained 0/250 for windows 10 and 20 at both caps.
+- Therefore, simply lowering the per-retarget movement cap trades attacker resistance against honest adaptation; it does not yield a satisfactory universal setting across windows and scenarios.
+
+The current bounded-influence estimator and the tested movement-cap variants are rejected as consensus candidates for now. A further design must address the information limit rather than only tuning clipping constants. With timestamp-only deterministic inputs, the protocol cannot always distinguish a genuine long block delay from a coordinated timestamp pattern. Any claimed global bound on attacker influence must state the assumed adversarial hash share and the cost imposed on honest long-gap/hash-rate recovery, or introduce a separately verifiable source of elapsed time. No consensus activation is permitted.
