@@ -5,6 +5,7 @@
     "seeds": "20261201 through 20261450 inclusive (250 paired sequences per configuration)",
     "blocks_per_run": 160,
     "attacker_hash_shares_percent": [
+      0,
       10,
       30,
       50
@@ -40,7 +41,7 @@
       }
     ],
     "retarget": "Candidate heights window+1, 2*window+1, ...; use preceding window intervals; elapsed clamp [timespan/4,timespan*4]; per-period target clamp [parent/2,parent*2]; integer floor arithmetic.",
-    "recovery": "First block at or after height 81 where target is within +/-20% of 2x base target; report blocks and simulated wall-clock seconds after drop. -1 means not reached.",
+    "recovery": "Sustained recovery: first block at or after height 81 for which target remains within +/-20% of 2x base target for a full retarget window; report confirmation block count and simulated wall-clock seconds. -1 means not sustained within the run.",
     "report": "For each configuration report median/P90 recovery delay, post-drop interval, final target multiplier and P90 maximum timestamp lead.",
     "unconstrained_attack": "MTP has no upper timestamp bound. Under the raw endpoint estimator, one attacker-controlled endpoint can increase measured elapsed without a finite maximum; the 600-second per-block budget is an explicit experimental constraint, not an existing consensus rule.",
     "hashrate_changes": [
@@ -52,6 +53,10 @@
         "first_height": 81,
         "relative_rate": "1/2"
       }
-    ]
+    ],
+    "configuration_count": 120,
+    "total_runs": 30000,
+    "control": "0% attacker share is the honest baseline; only one strategy is run because timestamp strategy is irrelevant without attacker-produced blocks.",
+    "metrics": "Includes stable_recovery_runs, median and P90 sustained recovery delay, median whole-post-drop interval, median final-20-block interval, P90 post-drop block interval, final target multiplier and P90 maximum timestamp lead."
   }
 }
