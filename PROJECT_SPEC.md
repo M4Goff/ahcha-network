@@ -215,3 +215,10 @@ Added `prototype/pow_stochastic_simulation.py` and `prototype/test_pow_stochasti
 The model is reproducible for a fixed seed and Python runtime, but it uses floating-point exponential sampling and Python's PRNG. It is strictly an analysis tool, not a consensus implementation or cross-language test-vector source. Consensus must remain integer-only and deterministic. The stochastic tests check repeatability, broad long-run timing behavior, hash-rate shock scenarios, window execution, and the long-gap tail; they do not establish security or optimal parameter selection.
 
 The next analysis step is to run larger seed sweeps and compare distributions across windows and shock timings, then separately develop integer-only, cross-implementation consensus vectors for whichever retarget rule survives review. No numeric-target PoW or retarget rule is activated in the live block format.
+
+
+### Paired multi-seed stochastic PoW sweep (analysis-only)
+
+Added `prototype/pow_stochastic_sweep.py` with paired-seed comparisons across 10-, 20-, and 40-block retarget windows. The default scenario set includes steady hashrate, a 50% hashrate drop, a 2x increase, and a 90% drop followed by recovery. Each window and scenario is run against the same explicit seed set. Results report pooled mean, mean of per-run means, nearest-rank median/P90/P99 and maximum block interval, plus final-target distribution summaries. Tests are in `prototype/test_pow_stochastic_sweep.py`.
+
+The sweep is reproducible for the same Python runtime and implementation, but its exponential sampling uses floating point and Python's PRNG. It is statistical analysis, not a consensus test-vector format. Seed pairing improves the fairness of relative comparisons but does not eliminate sampling noise or establish a secure/optimal retarget policy. A full reference sweep and its recorded output must be reviewed before selecting a window or activating numeric-target PoW.
