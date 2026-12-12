@@ -31,9 +31,9 @@ class TimestampAttackAnalysisTests(unittest.TestCase):
         offsets[window] = window * 60
         baseline = self._run([0] * blocks, blocks, window)
         attacked = self._run(offsets, blocks, window)
-        self.assertGreater(attacked[window + 1]["target"], baseline[window + 1]["target"])
-        self.assertGreater(attacked[window + 1]["retarget_elapsed"],
-                           baseline[window + 1]["retarget_elapsed"])
+        self.assertGreater(attacked[2 * window + 1]["target"], baseline[2 * window + 1]["target"])
+        self.assertGreater(attacked[2 * window + 1]["retarget_elapsed"],
+                           baseline[2 * window + 1]["retarget_elapsed"])
 
     def test_alternating_fast_slow_timestamps_remain_mtp_valid(self):
         blocks, window = 81, 10
