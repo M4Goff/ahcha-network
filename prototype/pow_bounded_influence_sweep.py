@@ -14,6 +14,7 @@ from typing import Sequence
 from pow_bounded_influence import estimate_bounded_window_elapsed
 from pow_consensus import POW_LIMIT, validate_target
 from pow_robust_time import estimate_elapsed
+from pow_trimmed_exponential import estimate_trimmed_exponential_elapsed
 
 
 ESTIMATORS = (
@@ -22,6 +23,7 @@ ESTIMATORS = (
     "trimmed_mean_scaled",
     "mad_winsorized_sum",
     "bounded_influence",
+    "trimmed_exponential_30",
 )
 STRATEGIES = ("mtp_floor", "forward_bias_120", "max_forward_600")
 
@@ -44,6 +46,8 @@ def _elapsed(intervals: Sequence[int], estimator: str,
         return estimate_bounded_window_elapsed(
             intervals, target_spacing=target_spacing
         )["estimated_elapsed"]
+    if estimator == "trimmed_exponential_30":
+        return max(0, estimate_trimmed_exponential_elapsed(intervals))
     return max(0, estimate_elapsed(intervals)[estimator])
 
 
