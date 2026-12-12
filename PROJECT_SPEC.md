@@ -360,3 +360,18 @@ The first sweep's recovery metric only required one complete retarget window ins
 Future conclusions about successful recovery must use persistent recovery and final-target-in-band counts, not the transient metric alone. A new CI sweep is running with this stricter measurement.
 
 The current candidate remains analysis-only and must not be activated. The fundamental limitation remains: with timestamp-only inputs, coordinated timestamp shifts and genuine elapsed-time changes can be observationally indistinguishable. No purely local clipping rule can promise both unlimited honest long-gap adaptation and a global bound on adversarial cumulative influence without additional assumptions or an independent time source.
+
+
+### Target movement-cap sensitivity experiment (analysis-only)
+
+The first sweep showed cumulative target drift despite per-window timestamp clipping. To measure whether a slower per-retarget target movement cap changes this trade-off, the simulator now supports configurable caps of 125%, 150%, and 200% of the parent target.
+
+A separate paired sweep compares:
+- 250 seeds per configuration;
+- 160 blocks per run and a 50% hash-rate drop at height 81;
+- 0% attacker share as honest control and 50% attacker share;
+- retarget windows of 10, 20, and 40 blocks;
+- honest timestamps, MTP-floor under-reporting, repeated +120-second forward bias, and repeated +600-second forward bias;
+- persistent recovery through the end of the simulated chain, final target multiplier, and final-20 actual block interval.
+
+This is a parameter sensitivity experiment only. A lower per-period movement cap can slow both attacker-driven drift and legitimate adaptation. It cannot by itself establish a global cumulative bound because repeated adjustments can still compound over enough windows. No cap value is approved.
