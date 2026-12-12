@@ -314,3 +314,28 @@ The candidate directly bounds the influence of any one interval and the total ti
 - Timestamp-only consensus cannot distinguish an honest long delay from a coordinated timestamp shift when both produce the same timestamp history. A strict global cap on cumulative timestamp influence would also cap the protocol's ability to adapt indefinitely to genuine sustained hash-rate changes. Any stronger guarantee therefore needs an explicit trust/adversary assumption or a separate source of time information.
 
 The candidate is a first bounded-influence baseline for further adversarial and honest-recovery experiments. It is not wired into `pow_consensus.py`, block validation, mining, fork choice, or network activation. No consensus parameter is approved by this experiment.
+
+
+### Bounded-influence stochastic adversarial and recovery sweep (analysis-only)
+
+Added `prototype/pow_bounded_influence_sweep.py`, its tests, and the shared experiment contract `consensus/pow_bounded_influence_sweep_vectors.json`. The sweep compares the bounded-influence candidate against the four earlier elapsed estimators under the same simulated mining and retarget model.
+
+Reference design:
+- 250 paired deterministic seeds (20261201–20261450), 160 blocks per run.
+- Attacker block shares: 0%, 10%, 30%, and 50%.
+- Retarget windows: 10, 20, and 40 blocks.
+- Attacker timestamp strategies: MTP-floor under-reporting (MTP+1), repeated +120-second forward bias, and repeated +600-second forward bias.
+- Estimators: raw endpoint sum, median-rate scaled, trimmed mean scaled, MAD-winsorized sum, and bounded influence.
+- Total: 150 configurations and 37,500 runs.
+- Network hash rate falls by 50% at height 81 and remains at that level.
+- Block arrival times are sampled exponentially with expected interval proportional to base target/current target and inversely proportional to relative network hash rate.
+- Recovery requires the target to remain within +/-20% of the ideal 2x target for a complete retarget window. The sweep reports stable recovery count and median/P90 delay in blocks and simulated seconds, plus actual post-drop block intervals and final target multiplier.
+
+Interpretation requirements:
+- The MTP-floor strategy tests repeated downward timestamp pressure while satisfying the MTP lower-bound rule.
+- The +120-second and +600-second strategies test repeated forward timestamp bias. Those budgets are model assumptions, not consensus timestamp ceilings.
+- The 0% attacker configuration is the honest control. All strategies use paired seeds to make comparisons less sensitive to random-sequence differences.
+- The model uses Bernoulli producer assignment by attacker share and exponential block arrivals. It does not simulate real PoW races, network propagation, withholding, selfish mining, fork races, or real hardware.
+- The sweep is designed to expose trade-offs between timestamp manipulation and honest recovery after hash-rate loss. It is not a security proof, and its results must not be interpreted as proving safety at 50% adversarial hash share.
+
+No estimator is approved and no timestamp or numeric-target PoW rule is activated by this experiment.
