@@ -147,6 +147,7 @@ def summarize_mixed_run(history: Sequence[dict[str, int | bool]],
         "actual_p90_interval_seconds": sorted(actual_intervals)[(90 * len(actual_intervals) + 99) // 100 - 1],
         "mtp_valid": int(mtp_valid),
         "final_timestamp_lead_seconds": int(rows[-1]["timestamp"]) - int(rows[-1]["actual_time"]),
+        "maximum_timestamp_lead_seconds": max(int(row["timestamp"]) - int(row["actual_time"]) for row in rows),
     }
     for estimator in ESTIMATORS:
         result[f"final_target_multiplier_{estimator}"] = (
