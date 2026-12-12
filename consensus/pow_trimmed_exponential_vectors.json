@@ -1,0 +1,29 @@
+{
+  "format": "ahcha-trimmed-exponential-v1",
+  "status": "analysis-only estimator candidate; not consensus",
+  "distribution_assumption": "Honest inter-arrival times are iid exponential with mean equal to target spacing.",
+  "trim": {
+    "type": "symmetric",
+    "percent_each_tail": 30,
+    "rounding": "floor(n * 30 / 100)"
+  },
+  "finite_sample_scale_ppm": {
+    "10": 1304685,
+    "20": 1342271,
+    "40": 1363509
+  },
+  "scale_denominator": 1000000,
+  "arithmetic": "Sort signed adjacent timestamp differences; remove the lowest and highest 30%; multiply retained sum by window size and scale_ppm; divide by retained count and 1000000 using integer floor division.",
+  "vectors": [
+    {"name":"window_10_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60],"expected_elapsed":782},
+    {"name":"window_20_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],"expected_elapsed":805},
+    {"name":"window_40_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],"expected_elapsed":818}
+  ],
+  "limitations": [
+    "The calibration assumes exponential honest block arrivals and may be biased when the arrival process differs.",
+    "The 30% trim protects only against sufficiently extreme values; coordinated attackers can place timestamps inside the retained central range.",
+    "At or above 50% adversarial influence, the retained central sample can be controlled.",
+    "A genuine long-gap interval in a trimmed tail may be discarded, delaying honest difficulty easing.",
+    "This estimator is not a security proof and is not activated."
+  ]
+}
