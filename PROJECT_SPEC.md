@@ -291,3 +291,26 @@ Important interpretation:
 - The model is intended to compare trade-offs and identify failure modes. It is not a security proof and does not approve any estimator or activate numeric-target PoW.
 
 No timestamp, retarget, or numeric-target policy is activated by these experiments.
+
+
+### Bounded-influence timestamp estimator candidate (analysis-only; not approved)
+
+Added `prototype/pow_bounded_influence.py`, `prototype/test_pow_bounded_influence.py`, and shared arithmetic fixtures in `consensus/pow_bounded_influence_vectors.json`.
+
+Candidate rules for a 60-second target spacing:
+- For each adjacent signed timestamp difference, use a per-block contribution in [15, 240] seconds (¼x to 4x target spacing).
+- Sum those contributions over the retarget window.
+- Bound the complete window contribution to [0.5x, 2x] its nominal timespan.
+- Use integer seconds and floor division.
+- Do not reject a block merely because its timestamp represents a very long gap. This estimator changes only the time contribution used by retargeting; block timestamp validity remains a separate rule.
+- Discard excess beyond the window maximum. There is no carryover reservoir.
+
+The candidate directly bounds the influence of any one interval and the total timestamp contribution of one retarget window. Example with ten intervals: one 3,600-second gap plus nine 60-second intervals contributes 780 seconds rather than 4,140; a 50/50 mix of MTP-floor-like 1-second intervals and honest 60-second intervals contributes 375 seconds; ten 120-second intervals reach the 1,200-second window ceiling.
+
+**Critical limitations and unresolved trade-off:**
+- These are per-window bounds, not a global lifetime bound. A 50% attacker can repeat a directional bias in successive windows and compound target changes. Existing per-period target movement limits slow this but do not eliminate cumulative manipulation.
+- Discarding excess means a genuine long outage is accepted as a block-history event but is not fully credited to difficulty adjustment. This may delay difficulty easing after an honest hash-rate collapse.
+- A hard upper timestamp validity ceiling is not introduced. However, bounding retarget influence is not the same as preserving all elapsed wall-clock time.
+- Timestamp-only consensus cannot distinguish an honest long delay from a coordinated timestamp shift when both produce the same timestamp history. A strict global cap on cumulative timestamp influence would also cap the protocol's ability to adapt indefinitely to genuine sustained hash-rate changes. Any stronger guarantee therefore needs an explicit trust/adversary assumption or a separate source of time information.
+
+The candidate is a first bounded-influence baseline for further adversarial and honest-recovery experiments. It is not wired into `pow_consensus.py`, block validation, mining, fork choice, or network activation. No consensus parameter is approved by this experiment.
