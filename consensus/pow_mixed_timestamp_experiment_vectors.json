@@ -1,0 +1,50 @@
+{
+  "format": "ahcha-mixed-timestamp-experiment-v1",
+  "status": "analysis-only deterministic simulation configuration; not consensus vectors",
+  "model": {
+    "block_arrivals": "independent exponential inter-arrival times; rounded to nearest integer second with minimum 1",
+    "producer_selection": "independent seeded Bernoulli trial per block using attacker hash-share percentage",
+    "honest_timestamp": "max(actual simulated wall-clock arrival, prior-11-block MTP + 1)",
+    "attacker_timestamp": "max(actual arrival + configured forward bias, prior-11-block MTP + 1)",
+    "mtp": "median of up to 11 immediately preceding timestamps; lower median for even sample counts",
+    "retarget": "every window blocks at candidate heights window+1, 2*window+1; same elapsed clamp [timespan/4, timespan*4] and target movement clamp [parent/2,parent*2]",
+    "estimators": [
+      "raw_endpoint_sum",
+      "median_rate_scaled",
+      "trimmed_mean_scaled",
+      "mad_winsorized_sum"
+    ],
+    "caution": "simulation is not a network propagation model, proof-of-work benchmark, or security proof"
+  },
+  "reference_runs": [
+    {
+      "seed": 20261212,
+      "blocks": 500,
+      "attacker_shares_percent": [
+        10,
+        30,
+        50
+      ],
+      "attacker_forward_bias_seconds": 300,
+      "window": 10,
+      "target_spacing_seconds": 60
+    },
+    {
+      "seed": 20261212,
+      "blocks": 800,
+      "attacker_share_percent": 0,
+      "hashrate_changes": [
+        {
+          "first_height": 1,
+          "relative_rate": "1/1"
+        },
+        {
+          "first_height": 201,
+          "relative_rate": "1/2"
+        }
+      ],
+      "window": 10,
+      "target_spacing_seconds": 60
+    }
+  ]
+}
