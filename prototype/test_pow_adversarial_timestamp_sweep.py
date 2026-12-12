@@ -52,10 +52,11 @@ class AdversarialTimestampSweepTests(unittest.TestCase):
         self.assertEqual(report["seeds"], 250)
         self.assertEqual(report["blocks_per_run"], 160)
         self.assertEqual(report["drop_height"], 81)
-        self.assertEqual(report["configuration_count"], 108)
-        self.assertEqual(report["total_runs"], 27000)
+        self.assertEqual(report["configuration_count"], 120)
+        self.assertEqual(report["total_runs"], 30000)
         self.assertTrue(all(row["samples"] == 250 for row in report["configurations"]))
         self.assertTrue(all(row["mtp_valid_runs"] == 250 for row in report["configurations"]))
+        self.assertTrue(all(row["stable_recovery_runs"] <= 250 for row in report["configurations"]))
         print("AHCHA_ADVERSARIAL_TIMESTAMP_SWEEP=" + json.dumps(
             report, sort_keys=True, separators=(",", ":")
         ))
