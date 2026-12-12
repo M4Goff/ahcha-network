@@ -70,7 +70,8 @@ def simulate_mixed_producers(
                 for v in (height, numerator, denominator))
                 or height < 1 or numerator < 1 or denominator < 1):
             raise ValueError("invalid hashrate schedule")
-    rng = random.Random(seed)
+    arrival_rng = random.Random(seed)
+    producer_rng = random.Random(seed ^ 0xA5C31F27)
     history: list[dict[str, int | bool]] = [{
         "height": 0, "actual_time": 0, "timestamp": 0, "mtp": 0,
         "attacker": False, "target": base_target,
@@ -81,12 +82,12 @@ def simulate_mixed_producers(
             if start <= height:
                 rate_num, rate_den = numerator, denominator
         mean_interval = target_spacing * rate_den / rate_num
-        actual_interval = max(1, int(rng.expovariate(1.0 / mean_interval) + 0.5))
+        actual_interval = max(1, int(arrival_rng.expovariate(1.0 / mean_interval) + 0.5))
         parent = history[-1]
         actual_time = int(parent["actual_time"]) + actual_interval
         prior = [int(row["timestamp"]) for row in history[-11:]]
         mtp = _median(prior)
-        attacker = rng.randrange(100) < attacker_share_percent
+        attacker = producer_rng.randrange(100) < attacker_share_percent
         proposed = actual_time + (attacker_forward_bias_seconds if attacker else 0)
         timestamp = max(proposed, mtp + 1)
         target = int(parent["target"])
