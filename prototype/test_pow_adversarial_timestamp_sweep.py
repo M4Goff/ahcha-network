@@ -1,4 +1,5 @@
 """Tests for optimized adversarial timestamp sweep."""
+import json
 import unittest
 
 from pow_adversarial_timestamp_sweep import (
@@ -46,13 +47,19 @@ class AdversarialTimestampSweepTests(unittest.TestCase):
         self.assertGreater(result["post_drop_mean_interval_seconds"], 0)
         self.assertGreaterEqual(result["recovery_blocks"], -1)
 
-    def test_reference_sweep_has_multiple_hundred_paired_sequences(self):
-        report = run_reference_sweep(
-            seeds=tuple(range(1000, 1003)), blocks=80, drop_height=41,
-        )
+    def test_reference_sweep_250_paired_sequences(self):
+        report = run_reference_sweep()
+        self.assertEqual(report["seeds"], 250)
+        self.assertEqual(report["blocks_per_run"], 160)
+        self.assertEqual(report["drop_height"], 81)
         self.assertEqual(report["configuration_count"], 108)
-        self.assertEqual(report["total_runs"], 324)
-        self.assertTrue(all(row["samples"] == 3 for row in report["configurations"]))
+        self.assertEqual(report["total_runs"], 27000)
+        self.assertTrue(all(row["samples"] == 250 for row in report["configurations"]))
+        self.assertTrue(all(row["mtp_valid_runs"] == 250 for row in report["configurations"]))
+        print("AHCHA_ADVERSARIAL_TIMESTAMP_SWEEP=" + json.dumps(
+            report, sort_keys=True, separators=(",", ":")
+        ))
+
 
 
 if __name__ == "__main__":
