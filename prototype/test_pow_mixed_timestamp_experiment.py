@@ -48,7 +48,7 @@ class MixedTimestampExperimentTests(unittest.TestCase):
         )
         base_summary = summarize_mixed_run(baseline, POW_LIMIT // 64)
         attack_summary = summarize_mixed_run(attacked, POW_LIMIT // 64)
-        self.assertGreater(attack_summary["final_timestamp_lead_seconds"], 0)
+        self.assertGreater(attack_summary["maximum_timestamp_lead_seconds"], 0)
         self.assertNotEqual(
             base_summary["final_target_multiplier_mad_winsorized_sum"],
             attack_summary["final_target_multiplier_mad_winsorized_sum"],
