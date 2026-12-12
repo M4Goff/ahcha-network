@@ -57,6 +57,31 @@ class StochasticPowSimulationTests(unittest.TestCase):
         self.assertGreater(summary["p90_seconds"], summary["median_seconds"])
         self.assertGreaterEqual(summary["max_interval_seconds"], summary["p90_seconds"])
 
+    def test_severe_hashrate_drop_then_recovery_reverses_target_pressure(self):
+        base = POW_LIMIT // 64
+        history = simulate_stochastic(
+            blocks=1000, base_target=base, seed=20261212, window=20,
+            hashrate_changes=[
+                HashrateChange(1, 1),
+                HashrateChange(201, 1, 10),
+                HashrateChange(601, 1),
+            ],
+        )
+        # During the prolonged 90% hash-rate loss, target must become easier.
+        self.assertGreater(history[601]["target"], base)
+        # After the original hash rate returns, later retargets must tighten it.
+        self.assertLess(history[1000]["target"], history[601]["target"])
+
+    def test_long_gap_statistics_under_severe_hashrate_loss(self):
+        history = simulate_stochastic(
+            blocks=1000, base_target=POW_LIMIT // 64,
+            seed=424242, window=20,
+            hashrate_changes=[HashrateChange(1, 1), HashrateChange(201, 1, 20)],
+        )
+        summary = summarize_stochastic(history)
+        self.assertGreater(summary["max_interval_seconds"], 60 * 5)
+        self.assertGreater(summary["mean_seconds"], 60)
+
     def test_invalid_inputs_rejected(self):
         cases = (
             {"blocks": 0, "base_target": 1, "seed": 1, "window": 10},
