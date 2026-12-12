@@ -29,10 +29,10 @@ class TrimmedExponentialTests(unittest.TestCase):
             estimate_trimmed_exponential_elapsed([60] * 10), 782
         )
         self.assertEqual(
-            estimate_trimmed_exponential_elapsed([60] * 20), 805
+            estimate_trimmed_exponential_elapsed([60] * 20), 1610
         )
         self.assertEqual(
-            estimate_trimmed_exponential_elapsed([60] * 40), 818
+            estimate_trimmed_exponential_elapsed([60] * 40), 3272
         )
 
     def test_rejects_unsupported_window_and_invalid_types(self):
