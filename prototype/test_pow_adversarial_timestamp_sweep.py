@@ -48,7 +48,7 @@ class AdversarialTimestampSweepTests(unittest.TestCase):
 
     def test_reference_sweep_has_multiple_hundred_paired_sequences(self):
         report = run_reference_sweep(
-            seeds=tuple(range(1000, 1003)), blocks=80,
+            seeds=tuple(range(1000, 1003)), blocks=80, drop_height=41,
         )
         self.assertEqual(report["configuration_count"], 108)
         self.assertEqual(report["total_runs"], 324)
