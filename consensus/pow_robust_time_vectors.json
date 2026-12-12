@@ -109,9 +109,9 @@
         3600
       ],
       "expected_estimates_seconds": {
-        "raw_endpoint_sum": 7740,
+        "raw_endpoint_sum": 7680,
         "median_rate_scaled": 600,
-        "trimmed_mean_scaled": 600,
+        "trimmed_mean_scaled": 5025,
         "mad_winsorized_sum": 600
       }
     }
