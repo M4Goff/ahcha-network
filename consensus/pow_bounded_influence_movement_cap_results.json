@@ -1,0 +1,391 @@
+{
+  "format": "ahcha-bounded-influence-movement-cap-results-v1",
+  "status": "measured CI simulation results; analysis-only; not consensus parameters",
+  "seed_count": 250,
+  "seeds": "20261201-20261450 inclusive",
+  "blocks_per_run": 160,
+  "hash_rate_drop": {
+    "height": 81,
+    "relative_rate": "1/2"
+  },
+  "configuration_count": 36,
+  "total_runs": 9000,
+  "recovery": "Target remains within +/-20% of ideal 2x target through final simulated block, with at least one complete retarget window of confirmation.",
+  "notes": [
+    "Producer selection is Bernoulli by hash share; block arrivals are exponential with target/hash-rate feedback.",
+    "These results do not model real PoW races, network propagation, withholding, selfish mining, or hardware.",
+    "No cap simultaneously removes sustained 50% timestamp manipulation and preserves fast honest recovery across all windows."
+  ],
+  "columns": [
+    "movement_cap_percent",
+    "attacker_share_percent",
+    "strategy",
+    "window_blocks",
+    "persistent_recovery_runs",
+    "median_persistent_recovery_blocks",
+    "median_final_target_multiplier",
+    "median_final_20_block_interval_seconds"
+  ],
+  "results": [
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 170,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 1.9306763252,
+      "median_final_20_block_interval_seconds": 62.325
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 186,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 1.7463952718,
+      "median_final_20_block_interval_seconds": 68.75
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 1,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.242132053,
+      "median_final_20_block_interval_seconds": 94.75
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 2,
+      "median_persistent_recovery_blocks": 45,
+      "median_final_target_multiplier": 5.1253273906,
+      "median_final_20_block_interval_seconds": 23.5
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 27,
+      "median_persistent_recovery_blocks": 70,
+      "median_final_target_multiplier": 3.1695402133,
+      "median_final_20_block_interval_seconds": 38.475
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 0,
+      "median_persistent_recovery_blocks": -1,
+      "median_final_target_multiplier": 5.7226291343,
+      "median_final_20_block_interval_seconds": 21.325
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 20,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 3.2173768849,
+      "median_final_20_block_interval_seconds": 36.125
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 54,
+      "median_persistent_recovery_blocks": 20,
+      "median_final_target_multiplier": 2.6975391699,
+      "median_final_20_block_interval_seconds": 43.8
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 2,
+      "median_persistent_recovery_blocks": 50,
+      "median_final_target_multiplier": 3.8025887807,
+      "median_final_20_block_interval_seconds": 31.725
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 231,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.8863932292,
+      "median_final_20_block_interval_seconds": 64.05
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 217,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.7867838542,
+      "median_final_20_block_interval_seconds": 66.85
+    },
+    {
+      "movement_cap_percent": 125,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 248,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.953125,
+      "median_final_20_block_interval_seconds": 62.1
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 144,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 1.9239186083,
+      "median_final_20_block_interval_seconds": 60.7
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 188,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.9679449331,
+      "median_final_20_block_interval_seconds": 60.375
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 58,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.4656688281,
+      "median_final_20_block_interval_seconds": 80.075
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 3,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 6.5734280552,
+      "median_final_20_block_interval_seconds": 18.875
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 24,
+      "median_persistent_recovery_blocks": 70,
+      "median_final_target_multiplier": 3.3456863377,
+      "median_final_20_block_interval_seconds": 36.175
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 0,
+      "median_persistent_recovery_blocks": -1,
+      "median_final_target_multiplier": 6.519289105,
+      "median_final_20_block_interval_seconds": 18.65
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 3,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 4.4839118239,
+      "median_final_20_block_interval_seconds": 25.825
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 17,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 3.0379386813,
+      "median_final_20_block_interval_seconds": 39.05
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 0,
+      "median_persistent_recovery_blocks": -1,
+      "median_final_target_multiplier": 5.2836862815,
+      "median_final_20_block_interval_seconds": 23
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 136,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 2.3550347873,
+      "median_final_20_block_interval_seconds": 50.1
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 219,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 2.1362022266,
+      "median_final_20_block_interval_seconds": 55.55
+    },
+    {
+      "movement_cap_percent": 150,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 21,
+      "median_persistent_recovery_blocks": 0,
+      "median_final_target_multiplier": 2.7956012847,
+      "median_final_20_block_interval_seconds": 42.125
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 135,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 1.8946185936,
+      "median_final_20_block_interval_seconds": 61.325
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 178,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 2.0128915001,
+      "median_final_20_block_interval_seconds": 59.2
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 0,
+      "strategy": "honest",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 164,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 1.7005341042,
+      "median_final_20_block_interval_seconds": 72.55
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 3,
+      "median_persistent_recovery_blocks": 70,
+      "median_final_target_multiplier": 6.3537561189,
+      "median_final_20_block_interval_seconds": 19.3
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 26,
+      "median_persistent_recovery_blocks": 70,
+      "median_final_target_multiplier": 3.3562512551,
+      "median_final_20_block_interval_seconds": 36.275
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 10,
+      "persistent_recovery_runs": 0,
+      "median_persistent_recovery_blocks": -1,
+      "median_final_target_multiplier": 6.5069695374,
+      "median_final_20_block_interval_seconds": 18.575
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 3,
+      "median_persistent_recovery_blocks": 20,
+      "median_final_target_multiplier": 4.6685867212,
+      "median_final_20_block_interval_seconds": 24.675
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 14,
+      "median_persistent_recovery_blocks": 60,
+      "median_final_target_multiplier": 3.1246826274,
+      "median_final_20_block_interval_seconds": 38.125
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 20,
+      "persistent_recovery_runs": 0,
+      "median_persistent_recovery_blocks": -1,
+      "median_final_target_multiplier": 5.5258150568,
+      "median_final_20_block_interval_seconds": 21.95
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "mtp_floor",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 121,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 2.4036705209,
+      "median_final_20_block_interval_seconds": 49.5
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "forward_bias_120",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 182,
+      "median_persistent_recovery_blocks": 40,
+      "median_final_target_multiplier": 2.2527022295,
+      "median_final_20_block_interval_seconds": 52.825
+    },
+    {
+      "movement_cap_percent": 200,
+      "attacker_share_percent": 50,
+      "strategy": "max_forward_600",
+      "window_blocks": 40,
+      "persistent_recovery_runs": 11,
+      "median_persistent_recovery_blocks": 0,
+      "median_final_target_multiplier": 2.9710362497,
+      "median_final_20_block_interval_seconds": 38.375
+    }
+  ]
+}
