@@ -16,8 +16,8 @@
   "arithmetic": "Sort signed adjacent timestamp differences; remove the lowest and highest 30%; multiply retained sum by window size and scale_ppm; divide by retained count and 1000000 using integer floor division.",
   "vectors": [
     {"name":"window_10_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60],"expected_elapsed":782},
-    {"name":"window_20_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],"expected_elapsed":805},
-    {"name":"window_40_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],"expected_elapsed":818}
+    {"name":"window_20_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],"expected_elapsed":1610},
+    {"name":"window_40_constant_60","intervals":[60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60],"expected_elapsed":3272}
   ],
   "limitations": [
     "The calibration assumes exponential honest block arrivals and may be biased when the arrival process differs.",
