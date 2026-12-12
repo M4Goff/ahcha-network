@@ -1,0 +1,119 @@
+{
+  "format": "ahcha-pow-robust-time-vectors-v1",
+  "status": "deterministic estimator comparison fixtures; not consensus activation",
+  "rules": {
+    "input": "signed adjacent timestamp differences in seconds; negative differences are permitted because a valid MTP-constrained chain timestamp need not exceed its immediate parent timestamp",
+    "raw_endpoint_sum": "sum all signed differences; telescopes to last_timestamp minus first_timestamp",
+    "median_rate_scaled": "lower integer median for even sample count, multiplied by sample count",
+    "trimmed_mean_scaled": "for n >= 5 sort and discard one minimum and one maximum; otherwise retain all; floor(sum(retained)*n/retained_count)",
+    "mad_winsorized_sum": "compute integer median and integer MAD; clip each value to median +/- 3*MAD; if MAD is zero replace every value by median; sum clipped values",
+    "rounding": "integer arithmetic; floor division"
+  },
+  "vectors": [
+    {
+      "name": "nominal_60_seconds",
+      "signed_intervals_seconds": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "expected_estimates_seconds": {
+        "raw_endpoint_sum": 600,
+        "median_rate_scaled": 600,
+        "trimmed_mean_scaled": 600,
+        "mad_winsorized_sum": 600
+      }
+    },
+    {
+      "name": "single_interior_timestamp_plus_300_seconds",
+      "signed_intervals_seconds": [
+        60,
+        60,
+        360,
+        -240,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "expected_estimates_seconds": {
+        "raw_endpoint_sum": 600,
+        "median_rate_scaled": 600,
+        "trimmed_mean_scaled": 600,
+        "mad_winsorized_sum": 600
+      }
+    },
+    {
+      "name": "single_honest_3600_second_gap",
+      "signed_intervals_seconds": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        3600
+      ],
+      "expected_estimates_seconds": {
+        "raw_endpoint_sum": 4140,
+        "median_rate_scaled": 600,
+        "trimmed_mean_scaled": 600,
+        "mad_winsorized_sum": 600
+      }
+    },
+    {
+      "name": "sustained_plus_30_second_bias_per_block",
+      "signed_intervals_seconds": [
+        90,
+        90,
+        90,
+        90,
+        90,
+        90,
+        90,
+        90,
+        90,
+        90
+      ],
+      "expected_estimates_seconds": {
+        "raw_endpoint_sum": 900,
+        "median_rate_scaled": 900,
+        "trimmed_mean_scaled": 900,
+        "mad_winsorized_sum": 900
+      }
+    },
+    {
+      "name": "two_long_gaps_in_window",
+      "signed_intervals_seconds": [
+        60,
+        60,
+        60,
+        3600,
+        60,
+        60,
+        60,
+        60,
+        60,
+        3600
+      ],
+      "expected_estimates_seconds": {
+        "raw_endpoint_sum": 7740,
+        "median_rate_scaled": 600,
+        "trimmed_mean_scaled": 600,
+        "mad_winsorized_sum": 600
+      }
+    }
+  ]
+}
