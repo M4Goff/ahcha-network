@@ -1,0 +1,34 @@
+{
+  "format": "ahcha-bounded-influence-time-v1",
+  "status": "analysis-only candidate; not consensus parameters",
+  "parameters": {
+    "target_spacing_seconds": 60,
+    "per_block_interval_floor_factor": 4,
+    "per_block_interval_ceiling_factor": 4,
+    "window_elapsed_floor_factor": 2,
+    "window_elapsed_ceiling_factor": 2,
+    "integer_rounding": "floor",
+    "excess_time_carryover": false
+  },
+  "rules": [
+    "Clip each signed adjacent timestamp difference to [15, 240] seconds.",
+    "Sum the clipped differences across the retarget window.",
+    "Clip the window sum to [0.5, 2.0] times the nominal window timespan.",
+    "Do not reject a block solely because its timestamp is far in the future relative to its parent; this estimator only limits retarget influence.",
+    "Discard elapsed-time excess beyond the window cap; do not carry it into later windows."
+  ],
+  "vectors": [
+    {"name":"nominal","intervals":[60,60,60,60,60,60,60,60,60,60],"raw_sum":600,"per_block_bounded_sum":600,"estimated_elapsed":600},
+    {"name":"one_long_gap","intervals":[60,60,60,60,60,60,60,60,60,3600],"raw_sum":4140,"per_block_bounded_sum":780,"estimated_elapsed":780},
+    {"name":"all_forward_biased","intervals":[660,660,660,660,660,660,660,660,660,660],"raw_sum":6600,"per_block_bounded_sum":2400,"estimated_elapsed":1200},
+    {"name":"all_underreported","intervals":[1,1,1,1,1,1,1,1,1,1],"raw_sum":10,"per_block_bounded_sum":150,"estimated_elapsed":300},
+    {"name":"half_mtp_floor_half_honest","intervals":[1,1,1,1,1,60,60,60,60,60],"raw_sum":305,"per_block_bounded_sum":375,"estimated_elapsed":375},
+    {"name":"half_sequential_forward_bias","intervals":[120,120,120,120,120,120,120,120,120,120],"raw_sum":1200,"per_block_bounded_sum":1200,"estimated_elapsed":1200}
+  ],
+  "limitations": [
+    "The estimator bounds influence within one retarget window, not across an unlimited sequence of windows.",
+    "A sustained attacker controlling half the blocks can repeatedly bias each window; per-window clipping does not prove long-term resistance.",
+    "Discarding excess time means a genuine very long outage is not fully reflected in the next difficulty adjustment.",
+    "Timestamps alone cannot distinguish a genuine long delay from coordinated timestamp manipulation."
+  ]
+}
