@@ -339,3 +339,24 @@ Interpretation requirements:
 - The sweep is designed to expose trade-offs between timestamp manipulation and honest recovery after hash-rate loss. It is not a security proof, and its results must not be interpreted as proving safety at 50% adversarial hash share.
 
 No estimator is approved and no timestamp or numeric-target PoW rule is activated by this experiment.
+
+
+### First bounded-influence sweep findings and recovery-metric correction (2026-12-12)
+
+The first completed 37,500-run sweep (250 paired seeds, 150 configurations) passed all 250 tests, but it falsified the assumption that per-block and per-window clipping prevents cumulative manipulation.
+
+Selected medians for the bounded-influence candidate after a 50% network hash-rate drop:
+- Honest control, windows 10/20/40: final target multipliers 1.895x / 2.013x / 1.701x; final-20 actual block intervals 61.3s / 59.2s / 72.6s.
+- 50% MTP-floor timestamp under-reporting, windows 10/20/40: final target multipliers 6.354x / 4.669x / 2.404x; final-20 actual block intervals 19.3s / 24.7s / 49.5s.
+- 50% repeated +120s forward bias, windows 10/20/40: final target multipliers 3.356x / 3.125x / 2.253x.
+- 50% repeated +600s forward bias, windows 10/20/40: final target multipliers 6.507x / 5.526x / 2.971x.
+
+These are model medians, not predictions of a live network. They demonstrate that clipping each interval and each window does not prevent repeated directional pressure from compounding across retarget periods. The bounded candidate is therefore **not acceptable as a consensus solution in its current form**.
+
+The first sweep's recovery metric only required one complete retarget window inside the target tolerance band. This can count a transient recovery even if subsequent attacks push the target out of range again. The simulator now reports two separate metrics:
+- transient recovery: one complete retarget window within +/-20% of the ideal 2x target;
+- persistent recovery: the target enters that band and remains there through the final simulated block, with at least one full retarget window of confirmation.
+
+Future conclusions about successful recovery must use persistent recovery and final-target-in-band counts, not the transient metric alone. A new CI sweep is running with this stricter measurement.
+
+The current candidate remains analysis-only and must not be activated. The fundamental limitation remains: with timestamp-only inputs, coordinated timestamp shifts and genuine elapsed-time changes can be observationally indistinguishable. No purely local clipping rule can promise both unlimited honest long-gap adaptation and a global bound on adversarial cumulative influence without additional assumptions or an independent time source.
