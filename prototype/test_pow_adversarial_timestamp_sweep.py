@@ -13,7 +13,7 @@ class AdversarialTimestampSweepTests(unittest.TestCase):
             kwargs = dict(
                 blocks=80, seed=20261212, attacker_share_percent=30,
                 window=10, estimator="mad_winsorized_sum", strategy=strategy,
-                forward_budget_seconds=600,
+                forward_budget_seconds=600, drop_height=80,
             )
             first = simulate_adversarial_run(**kwargs)
             second = simulate_adversarial_run(**kwargs)
@@ -24,14 +24,14 @@ class AdversarialTimestampSweepTests(unittest.TestCase):
         result = simulate_adversarial_run(
             blocks=100, seed=8, attacker_share_percent=50,
             window=20, estimator="raw_endpoint_sum",
-            strategy="greedy_estimator", forward_budget_seconds=600,
+            strategy="greedy_estimator", forward_budget_seconds=600, drop_height=100,
         )
         self.assertGreaterEqual(result["max_timestamp_lead_seconds"], 0)
 
     def test_no_attacker_matches_honest_timestamps_across_strategies(self):
         kwargs = dict(
             blocks=100, seed=9, attacker_share_percent=0, window=10,
-            estimator="mad_winsorized_sum", forward_budget_seconds=600,
+            estimator="mad_winsorized_sum", forward_budget_seconds=600, drop_height=100,
         )
         a = simulate_adversarial_run(**kwargs, strategy="mtp_floor")
         b = simulate_adversarial_run(**kwargs, strategy="max_forward")
