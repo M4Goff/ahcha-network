@@ -121,8 +121,8 @@ def simulate_adversarial_run(
             target_spacing, drop_height, recovery_tolerance_percent)
     if any(not isinstance(v, int) or isinstance(v, bool) for v in ints):
         raise ValueError("simulation parameters must be integers")
-    if blocks < 1 or window < 1 or target_spacing < 1:
-        raise ValueError("blocks, window and spacing must be positive")
+    if blocks < 1 or window < 1 or target_spacing < 1 or drop_height > blocks:
+        raise ValueError("blocks, window and spacing must be positive; drop height must be within the run")
     if not 0 <= attacker_share_percent <= 100:
         raise ValueError("attacker share must be from 0 through 100")
     if forward_budget_seconds < 0 or not 0 <= recovery_tolerance_percent < 100:
@@ -225,6 +225,7 @@ def run_reference_sweep(
     seeds: Sequence[int] = tuple(range(20261201, 20261451)),
     blocks: int = 400,
     forward_budget_seconds: int = 600,
+    drop_height: int = 201,
 ) -> dict[str, object]:
     """Run 250 paired seeds per configuration and return compact aggregate rows."""
     if not seeds:
@@ -239,6 +240,8 @@ def run_reference_sweep(
                             blocks=blocks, seed=seed, attacker_share_percent=share,
                             window=window, estimator=estimator, strategy=strategy,
                             forward_budget_seconds=forward_budget_seconds,
+                            drop_height=drop_height,
+                            hashrate_changes=((1, 1, 1), (drop_height, 1, 2)),
                         )
                         for seed in seeds
                     ]
@@ -274,8 +277,9 @@ def run_reference_sweep(
         "seeds": len(seeds),
         "blocks_per_run": blocks,
         "forward_budget_seconds": forward_budget_seconds,
+        "drop_height": drop_height,
         "hashrate_schedule": [{"first_height": 1, "relative_rate": "1/1"},
-                              {"first_height": 201, "relative_rate": "1/2"}],
+                              {"first_height": drop_height, "relative_rate": "1/2"}],
         "configuration_count": len(configurations),
         "total_runs": len(configurations) * len(seeds),
         "configurations": configurations,
