@@ -50,4 +50,20 @@
     "The experiment tests repeated directional bias but is not a globally optimal adversarial strategy.",
     "The simulation is not a security proof and cannot resolve the fundamental ambiguity between honest delays and coordinated timestamp shifts."
   ]
+
+  ,
+  "movement_cap_sensitivity": {
+    "format": "ahcha-bounded-influence-movement-cap-sweep-v1",
+    "seeds": "20261201 through 20261450 inclusive (250 paired sequences)",
+    "blocks_per_run": 160,
+    "hashrate_drop": {"height": 81, "relative_rate": "1/2"},
+    "movement_caps_percent": [125, 150, 200],
+    "attacker_shares_percent": [0, 50],
+    "retarget_windows_blocks": [10, 20, 40],
+    "strategies": ["honest", "mtp_floor", "forward_bias_120", "max_forward_600"],
+    "configuration_count": 36,
+    "total_runs": 9000,
+    "recovery_metric": "Persistent recovery: enter +/-20% band around ideal 2x target and remain there through the final simulated block, with at least one full retarget window of confirmation.",
+    "purpose": "Measure whether slower per-period target movement reduces cumulative timestamp manipulation and how much it delays honest recovery. This is a parameter sensitivity experiment, not an approved consensus rule."
+  }
 }
