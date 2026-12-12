@@ -1,0 +1,47 @@
+{
+  "format": "ahcha-adversarial-timestamp-sweep-v1",
+  "status": "analysis-only experiment contract; not consensus parameters",
+  "sweep": {
+    "seeds": "20261201 through 20261450 inclusive (250 paired sequences per configuration)",
+    "blocks_per_run": 400,
+    "attacker_hash_shares_percent": [
+      10,
+      30,
+      50
+    ],
+    "retarget_windows_blocks": [
+      10,
+      20,
+      40
+    ],
+    "timestamp_strategies": [
+      "mtp_floor",
+      "max_forward",
+      "greedy_estimator"
+    ],
+    "estimators": [
+      "raw_endpoint_sum",
+      "median_rate_scaled",
+      "trimmed_mean_scaled",
+      "mad_winsorized_sum"
+    ],
+    "attacker_forward_budget_seconds": 600,
+    "greedy_search": "At each attacker block, evaluate MTP+1, actual arrival clipped to bounds, upper bound actual arrival+600, and every 60-second grid point in [MTP+1, upper]. Select the timestamp maximizing the selected estimator over the partial current retarget window; ties select the larger timestamp.",
+    "mtp": "Median of up to 11 immediately preceding timestamps, lower median for even sample counts; candidate timestamp must be strictly greater.",
+    "block_arrivals": "Exponential inter-arrival times; expected interval is target_spacing * base_target / current_target / relative_hashrate; rounded to nearest second with minimum 1.",
+    "hashrate_schedule": [
+      {
+        "first_height": 1,
+        "relative_rate": "1/1"
+      },
+      {
+        "first_height": 201,
+        "relative_rate": "1/2"
+      }
+    ],
+    "retarget": "Candidate heights window+1, 2*window+1, ...; use preceding window intervals; elapsed clamp [timespan/4,timespan*4]; per-period target clamp [parent/2,parent*2]; integer floor arithmetic.",
+    "recovery": "First block at or after height 201 where target is within +/-20% of 2x base target; report blocks and simulated wall-clock seconds after drop. -1 means not reached.",
+    "report": "For each configuration report median/P90 recovery delay, post-drop interval, final target multiplier and P90 maximum timestamp lead.",
+    "unconstrained_attack": "MTP has no upper timestamp bound. Under the raw endpoint estimator, one attacker-controlled endpoint can increase measured elapsed without a finite maximum; the 600-second per-block budget is an explicit experimental constraint, not an existing consensus rule."
+  }
+}
