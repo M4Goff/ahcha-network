@@ -223,9 +223,9 @@ def _percentile(values: Sequence[int], percentile: int) -> int:
 def run_reference_sweep(
     *,
     seeds: Sequence[int] = tuple(range(20261201, 20261451)),
-    blocks: int = 400,
+    blocks: int = 160,
     forward_budget_seconds: int = 600,
-    drop_height: int = 201,
+    drop_height: int = 81,
 ) -> dict[str, object]:
     """Run 250 paired seeds per configuration and return compact aggregate rows."""
     if not seeds:
