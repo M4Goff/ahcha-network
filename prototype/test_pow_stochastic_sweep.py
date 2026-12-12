@@ -1,7 +1,7 @@
 import unittest
 
 from pow_consensus import POW_LIMIT
-from pow_retarget_experiments import HashrateChange
+from pow_simulation import HashrateChange
 from pow_stochastic_sweep import default_hashrate_scenarios, run_seed_sweep
 
 
