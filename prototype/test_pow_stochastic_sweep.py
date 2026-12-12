@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from pow_consensus import POW_LIMIT
@@ -55,6 +56,25 @@ class StochasticSweepTests(unittest.TestCase):
         self.assertEqual(result["seeds"], [2026, 2027])
         self.assertEqual(result["windows"]["10"]["shock"]["sampled_blocks"], 1000)
         self.assertEqual(result["windows"]["20"]["shock"]["sampled_blocks"], 1000)
+
+
+    def test_reference_multi_seed_sweep_report(self):
+        report = run_seed_sweep(
+            seeds=tuple(range(20261201, 20261213)),
+            blocks=1000,
+            base_target=POW_LIMIT // 64,
+            windows=(10, 20, 40),
+        )
+        # Emit a compact, reproducible benchmark report into the CI log.
+        print("AHCHA_STOCHASTIC_SWEEP_REPORT=" + json.dumps(report, sort_keys=True))
+        self.assertEqual(report["seed_count"], 12)
+        for window in report["windows"].values():
+            self.assertEqual(set(window), {
+                "steady", "drop_50_percent", "increase_2x", "drop_90_then_recover"
+            })
+            for scenario in window.values():
+                self.assertEqual(scenario["sampled_blocks"], 12000)
+                self.assertGreater(scenario["maximum_interval_seconds"], 0)
 
     def test_invalid_sweep_inputs_are_rejected(self):
         common = dict(blocks=10, base_target=POW_LIMIT // 2, windows=(10,))
