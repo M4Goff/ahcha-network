@@ -48,12 +48,12 @@ def _elapsed(intervals: Sequence[int], estimator: str,
 
 
 def _next_target(parent_target: int, elapsed: int, window: int,
-                 spacing: int) -> int:
+                 spacing: int, movement_cap_percent: int = 200) -> int:
     timespan = window * spacing
     bounded = max(max(1, timespan // 4), min(elapsed, timespan * 4))
     proposed = parent_target * bounded // timespan
-    lower = max(1, parent_target // 2)
-    upper = min(POW_LIMIT, parent_target * 2)
+    lower = max(1, parent_target * 100 // movement_cap_percent)
+    upper = min(POW_LIMIT, parent_target * movement_cap_percent // 100)
     return max(lower, min(proposed, upper))
 
 
@@ -71,10 +71,12 @@ def simulate_bounded_sweep_run(
     base_target: int = POW_LIMIT // 64,
     drop_height: int = 81,
     recovery_tolerance_percent: int = 20,
+    movement_cap_percent: int = 200,
 ) -> dict[str, int | float | bool]:
     values = (blocks, seed, attacker_share_percent, window,
               forward_budget_seconds, forward_bias_seconds,
-              target_spacing, drop_height, recovery_tolerance_percent)
+              target_spacing, drop_height, recovery_tolerance_percent,
+              movement_cap_percent)
     if any(not isinstance(value, int) or isinstance(value, bool)
            for value in values):
         raise ValueError("simulation parameters must be integers")
@@ -88,6 +90,8 @@ def simulate_bounded_sweep_run(
         raise ValueError("timestamp bias budgets cannot be negative")
     if not 0 <= recovery_tolerance_percent < 100:
         raise ValueError("invalid recovery tolerance")
+    if movement_cap_percent < 100:
+        raise ValueError("movement cap must be at least 100 percent")
     if estimator not in ESTIMATORS:
         raise ValueError("unknown estimator")
     if attacker_share_percent == 0:
@@ -114,7 +118,10 @@ def simulate_bounded_sweep_run(
                 for index in range(anchor_height + 1, height)
             ]
             elapsed = _elapsed(intervals, estimator, target_spacing)
-            target = _next_target(target, elapsed, window, target_spacing)
+            target = _next_target(
+                target, elapsed, window, target_spacing,
+                movement_cap_percent=movement_cap_percent,
+            )
 
         # Total network hashrate falls by 50% at drop_height and remains there.
         relative_hashrate = 1.0 if height < drop_height else 0.5
@@ -209,6 +216,7 @@ def simulate_bounded_sweep_run(
         "final_20_block_mean_interval_seconds": sum(final_intervals) / len(final_intervals),
         "post_drop_p90_interval_seconds": ordered[p90_index],
         "blocks": blocks,
+        "movement_cap_percent": movement_cap_percent,
     }
 
 
@@ -216,6 +224,71 @@ def _percentile(values: Sequence[int | float], percentile: int) -> int | float:
     ordered = sorted(values)
     index = max(0, (percentile * len(ordered) + 99) // 100 - 1)
     return ordered[index]
+
+
+
+def run_movement_cap_sweep(
+    *,
+    seeds: Sequence[int] = tuple(range(20261201, 20261451)),
+    blocks: int = 160,
+    drop_height: int = 81,
+) -> dict[str, object]:
+    """Compare slower per-retarget target movement caps for bounded influence."""
+    if not seeds:
+        raise ValueError("at least one seed is required")
+    configurations: list[dict[str, object]] = []
+    for cap in (125, 150, 200):
+        for share in (0, 50):
+            for window in (10, 20, 40):
+                strategies = ("honest",) if share == 0 else STRATEGIES
+                for strategy in strategies:
+                    samples = [
+                        simulate_bounded_sweep_run(
+                            blocks=blocks, seed=seed,
+                            attacker_share_percent=share, window=window,
+                            estimator="bounded_influence", strategy=strategy,
+                            drop_height=drop_height,
+                            movement_cap_percent=cap,
+                        )
+                        for seed in seeds
+                    ]
+                    sustained = [
+                        sample for sample in samples
+                        if int(sample["sustained_recovery_blocks"]) >= 0
+                    ]
+                    configurations.append({
+                        "movement_cap_percent": cap,
+                        "attacker_share_percent": share,
+                        "window_blocks": window,
+                        "strategy": strategy,
+                        "samples": len(samples),
+                        "sustained_recovery_runs": len(sustained),
+                        "median_sustained_recovery_blocks": median([
+                            int(s["sustained_recovery_blocks"]) for s in sustained
+                        ]) if sustained else -1,
+                        "median_final_target_multiplier": median([
+                            float(s["final_target_multiplier"]) for s in samples
+                        ]),
+                        "median_final_20_block_interval_seconds": median([
+                            float(s["final_20_block_mean_interval_seconds"])
+                            for s in samples
+                        ]),
+                        "final_target_in_band_runs": sum(
+                            bool(s["final_target_in_recovery_band"]) for s in samples
+                        ),
+                    })
+    return {
+        "format": "ahcha-bounded-influence-movement-cap-sweep-v1",
+        "status": "analysis-only parameter sensitivity experiment",
+        "seeds": len(seeds),
+        "blocks_per_run": blocks,
+        "configuration_count": len(configurations),
+        "total_runs": len(configurations) * len(seeds),
+        "movement_caps_percent": [125, 150, 200],
+        "attacker_shares_percent": [0, 50],
+        "windows_blocks": [10, 20, 40],
+        "configurations": configurations,
+    }
 
 
 def run_bounded_influence_sweep(
