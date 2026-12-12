@@ -31,7 +31,7 @@
     "target_adjustment": "Elapsed clamp [timespan/4,timespan*4]; target movement per retarget [parent/2,parent*2]; integer floor arithmetic.",
     "block_arrivals": "Exponential intervals; expected interval = target_spacing * base_target / current_target / relative_hashrate; rounded to nearest second, minimum one second.",
     "mtp": "Median of up to 11 preceding timestamps, lower median for even sample counts; each block timestamp must be strictly greater.",
-    "recovery": "After the 50% hashrate drop at height 81, target must remain within +/-20% of ideal 2x base target for a full retarget window. Report confirmation delay in blocks and simulated seconds.",
+    "recovery": {"transient":"After the 50% hashrate drop at height 81, target remains within +/-20% of ideal 2x base target for one full retarget window.","persistent":"Target enters the same band and remains inside it through the final simulated block, with at least one full retarget window of confirmation. Report persistent recovery separately."},
     "configuration_count": 150,
     "total_runs": 37500,
     "metrics": [
