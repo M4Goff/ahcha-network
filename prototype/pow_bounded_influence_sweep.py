@@ -165,6 +165,25 @@ def simulate_bounded_sweep_run(
             recovery_seconds = int(final["actual_time"]) - drop_actual
             break
 
+    # Stronger recovery metric: from the reported block onward, the
+    # target must stay inside the tolerance band through the final simulated
+    # block. This detects a transient recovery followed by renewed drift.
+    sustained_index = -1
+    suffix_in_band = True
+    for index in range(len(rows) - 1, drop_height - 2, -1):
+        row_target = int(rows[index]["target"])
+        suffix_in_band = suffix_in_band and lower_target <= row_target <= upper_target
+        if suffix_in_band:
+            sustained_index = index
+    sustained_recovery_blocks = -1
+    sustained_recovery_seconds = -1
+    if sustained_index >= 0:
+        sustained_recovery_blocks = int(rows[sustained_index]["height"]) - drop_height
+        sustained_recovery_seconds = (
+            int(rows[-1]["actual_time"]) -
+            int(rows[sustained_index]["actual_time"])
+        )
+
     post_drop = [
         int(row["actual_time"]) -
         int(history[int(row["height"]) - 1]["actual_time"])
@@ -183,6 +202,9 @@ def simulate_bounded_sweep_run(
         "recovery_blocks": recovery_blocks,
         "recovery_seconds": recovery_seconds,
         "recovery_confirmed_for_one_window": recovery_blocks >= 0,
+        "sustained_recovery_blocks": sustained_recovery_blocks,
+        "sustained_recovery_seconds": sustained_recovery_seconds,
+        "final_target_in_recovery_band": lower_target <= int(rows[-1]["target"]) <= upper_target,
         "post_drop_mean_interval_seconds": sum(post_drop) / len(post_drop),
         "final_20_block_mean_interval_seconds": sum(final_intervals) / len(final_intervals),
         "post_drop_p90_interval_seconds": ordered[p90_index],
@@ -224,6 +246,10 @@ def run_bounded_influence_sweep(
                         sample for sample in samples
                         if int(sample["recovery_blocks"]) >= 0
                     ]
+                    sustained = [
+                        sample for sample in samples
+                        if int(sample["sustained_recovery_blocks"]) >= 0
+                    ]
                     configurations.append({
                         "attacker_share_percent": share,
                         "window_blocks": window,
@@ -244,6 +270,19 @@ def run_bounded_influence_sweep(
                         "p90_recovery_seconds": _percentile([
                             int(s["recovery_seconds"]) for s in recovered
                         ], 90) if recovered else -1,
+                        "sustained_recovery_runs": len(sustained),
+                        "median_sustained_recovery_blocks": median([
+                            int(s["sustained_recovery_blocks"]) for s in sustained
+                        ]) if sustained else -1,
+                        "p90_sustained_recovery_blocks": _percentile([
+                            int(s["sustained_recovery_blocks"]) for s in sustained
+                        ], 90) if sustained else -1,
+                        "median_sustained_recovery_seconds": median([
+                            int(s["sustained_recovery_seconds"]) for s in sustained
+                        ]) if sustained else -1,
+                        "final_target_in_band_runs": sum(
+                            bool(s["final_target_in_recovery_band"]) for s in samples
+                        ),
                         "median_post_drop_interval_seconds": median([
                             float(s["post_drop_mean_interval_seconds"])
                             for s in samples
@@ -282,8 +321,10 @@ def run_bounded_influence_sweep(
             {"first_height": drop_height, "relative_rate": "1/2"},
         ],
         "recovery_definition": (
-            "Target remains within +/-20% of ideal 2x base target for a full "
-            "retarget window; delay ends at confirmation block."
+            "Transient: target remains within +/-20% of ideal 2x base target "
+            "for one complete retarget window. Sustained: from the reported "
+            "recovery block through the final simulated block, every target "
+            "remains inside that band."
         ),
         "configurations": configurations,
     }
