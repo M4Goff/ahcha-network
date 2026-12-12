@@ -222,3 +222,18 @@ The next analysis step is to run larger seed sweeps and compare distributions ac
 Added `prototype/pow_stochastic_sweep.py` with paired-seed comparisons across 10-, 20-, and 40-block retarget windows. The default scenario set includes steady hashrate, a 50% hashrate drop, a 2x increase, and a 90% drop followed by recovery. Each window and scenario is run against the same explicit seed set. Results report pooled mean, mean of per-run means, nearest-rank median/P90/P99 and maximum block interval, plus final-target distribution summaries. Tests are in `prototype/test_pow_stochastic_sweep.py`.
 
 The sweep is reproducible for the same Python runtime and implementation, but its exponential sampling uses floating point and Python's PRNG. It is statistical analysis, not a consensus test-vector format. Seed pairing improves the fairness of relative comparisons but does not eliminate sampling noise or establish a secure/optimal retarget policy. A full reference sweep and its recorded output must be reviewed before selecting a window or activating numeric-target PoW.
+
+
+#### Reference sweep results (12 paired seeds; analysis only)
+
+The CI reference sweep used seeds 20261201–20261212, 1,000 blocks per run, and the four default hashrate scenarios. This produced 12,000 sampled block intervals per scenario/window and 144,000 sampled intervals overall. The complete machine-readable report is emitted in the GitHub Actions test log for commit `f51e0b903e8e60422f04430d02545530270a9603`.
+
+| Window | Steady mean | 50% drop mean | 2x increase mean | 90% drop then recovery mean | Recovery scenario P99 |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 64.92 s | 65.71 s | 64.50 s | 73.28 s | 500 s |
+| 20 | 62.61 s | 64.02 s | 61.82 s | 78.28 s | 670 s |
+| 40 | 61.18 s | 63.99 s | 59.79 s | 94.01 s | 1,045 s |
+
+The observed maximum interval in the 90%-drop/recovery scenario was 2,822 s, 3,665 s, and 4,021 s for the 10-, 20-, and 40-block windows respectively. In this sample, the 40-block window had the smoothest steady-state average but the slowest response to a severe shock followed by recovery. The 10-block window recovered more quickly in that scenario, with higher variability. These observations are specific to the selected seeds, run length, initial target, and simplified piecewise-constant hashrate model; they do not prove that any window is optimal.
+
+Both repository CI workflows completed successfully for the reference-sweep commit. The prototype test workflow reported 222 tests passing. No consensus parameter is approved by this experiment, and numeric-target PoW remains inactive.
