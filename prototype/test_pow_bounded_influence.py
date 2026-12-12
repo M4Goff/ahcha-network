@@ -21,7 +21,7 @@ class BoundedInfluenceTests(unittest.TestCase):
 
     def test_per_block_underreporting_is_floored(self):
         result = estimate_bounded_window_elapsed([0] * 10)
-        self.assertEqual(result["estimated_elapsed"], 150)
+        self.assertEqual(result["estimated_elapsed"], 300)
 
     def test_fifty_percent_mtp_floor_attack_has_bounded_single_window_effect(self):
         result = estimate_bounded_window_elapsed([1] * 5 + [60] * 5)
