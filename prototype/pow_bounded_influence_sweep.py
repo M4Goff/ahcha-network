@@ -170,7 +170,7 @@ def simulate_bounded_sweep_run(
     # block. This detects a transient recovery followed by renewed drift.
     sustained_index = -1
     suffix_in_band = True
-    for index in range(len(rows) - 1, drop_height - 2, -1):
+    for index in range(len(rows) - window, drop_height - 2, -1):
         row_target = int(rows[index]["target"])
         suffix_in_band = suffix_in_band and lower_target <= row_target <= upper_target
         if suffix_in_band:
