@@ -1,0 +1,53 @@
+{
+  "format": "ahcha-bounded-influence-sweep-v1",
+  "status": "analysis-only experiment contract; not consensus parameters",
+  "sweep": {
+    "seeds": "20261201 through 20261450 inclusive (250 paired sequences per configuration)",
+    "blocks_per_run": 160,
+    "hashrate_schedule": [
+      {"first_height": 1, "relative_rate": "1/1"},
+      {"first_height": 81, "relative_rate": "1/2"}
+    ],
+    "attacker_shares_percent": [0, 10, 30, 50],
+    "retarget_windows_blocks": [10, 20, 40],
+    "strategies": {
+      "honest": "No adversarial blocks; honest timestamps are max(actual arrival time, MTP+1).",
+      "mtp_floor": "Attacker sets timestamp to MTP+1, under-reporting elapsed time while satisfying MTP.",
+      "forward_bias_120": "Attacker sets timestamp to max(MTP+1, actual arrival+120 seconds) on every attacker-produced block.",
+      "max_forward_600": "Attacker sets timestamp to max(MTP+1, actual arrival+600 seconds) on every attacker-produced block."
+    },
+    "estimators": [
+      "raw_endpoint_sum",
+      "median_rate_scaled",
+      "trimmed_mean_scaled",
+      "mad_winsorized_sum",
+      "bounded_influence"
+    ],
+    "bounded_candidate": {
+      "per_block_interval_bounds_seconds": [15, 240],
+      "window_elapsed_bounds": ["0.5x", "2.0x"],
+      "excess_time_carryover": false
+    },
+    "target_adjustment": "Elapsed clamp [timespan/4,timespan*4]; target movement per retarget [parent/2,parent*2]; integer floor arithmetic.",
+    "block_arrivals": "Exponential intervals; expected interval = target_spacing * base_target / current_target / relative_hashrate; rounded to nearest second, minimum one second.",
+    "mtp": "Median of up to 11 preceding timestamps, lower median for even sample counts; each block timestamp must be strictly greater.",
+    "recovery": "After the 50% hashrate drop at height 81, target must remain within +/-20% of ideal 2x base target for a full retarget window. Report confirmation delay in blocks and simulated seconds.",
+    "configuration_count": 150,
+    "total_runs": 37500,
+    "metrics": [
+      "MTP-valid runs",
+      "stable recovery count",
+      "median and P90 recovery delay",
+      "median whole-post-drop and final-20-block actual intervals",
+      "median final target multiplier",
+      "P90 maximum timestamp lead"
+    ]
+  },
+  "limitations": [
+    "Attacker block assignment is Bernoulli by hash share; it is not derived from actual PoW races.",
+    "No propagation delay, withholding, selfish mining, fork races, or real hardware is modeled.",
+    "The 120-second and 600-second forward biases are explicit model assumptions, not protocol limits.",
+    "The experiment tests repeated directional bias but is not a globally optimal adversarial strategy.",
+    "The simulation is not a security proof and cannot resolve the fundamental ambiguity between honest delays and coordinated timestamp shifts."
+  ]
+}
