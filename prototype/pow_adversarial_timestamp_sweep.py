@@ -187,10 +187,18 @@ def simulate_adversarial_run(
     upper_target = ideal_target * (100 + recovery_tolerance_percent) // 100
     recovery_blocks = -1
     recovery_seconds = -1
-    for row in rows:
-        if int(row["height"]) >= drop_height and lower_target <= int(row["target"]) <= upper_target:
-            recovery_blocks = int(row["height"]) - drop_height
-            recovery_seconds = int(row["actual_time"]) - drop_actual
+    recovery_confirmed = False
+    for index, row in enumerate(rows):
+        if int(row["height"]) < drop_height:
+            continue
+        confirmation = rows[index:index + window]
+        if len(confirmation) != window:
+            continue
+        if all(lower_target <= int(item["target"]) <= upper_target for item in confirmation):
+            confirmed_row = confirmation[-1]
+            recovery_blocks = int(confirmed_row["height"]) - drop_height
+            recovery_seconds = int(confirmed_row["actual_time"]) - drop_actual
+            recovery_confirmed = True
             break
     post_drop = [row for row in rows if int(row["height"]) >= drop_height]
     intervals_after_drop = [
@@ -208,7 +216,9 @@ def simulate_adversarial_run(
         "final_target_multiplier": int(rows[-1]["target"]) / base_target,
         "recovery_blocks": recovery_blocks,
         "recovery_seconds": recovery_seconds,
+        "recovery_confirmed_for_one_window": recovery_confirmed,
         "post_drop_mean_interval_seconds": sum(intervals_after_drop) / len(intervals_after_drop),
+        "final_20_block_mean_interval_seconds": sum(intervals_after_drop[-20:]) / len(intervals_after_drop[-20:]),
         "post_drop_p90_interval_seconds": sorted_intervals[p90_index],
         "blocks": blocks,
     }
@@ -231,9 +241,10 @@ def run_reference_sweep(
     if not seeds:
         raise ValueError("at least one seed is required")
     configurations: list[dict[str, object]] = []
-    for share in (10, 30, 50):
+    for share in (0, 10, 30, 50):
         for window in (10, 20, 40):
-            for strategy in STRATEGIES:
+            strategies = ("mtp_floor",) if share == 0 else STRATEGIES
+            for strategy in strategies:
                 for estimator in ESTIMATORS:
                     samples = [
                         simulate_adversarial_run(
@@ -254,12 +265,16 @@ def run_reference_sweep(
                         "estimator": estimator,
                         "samples": len(samples),
                         "mtp_valid_runs": sum(bool(s["mtp_valid"]) for s in samples),
+                        "stable_recovery_runs": sum(bool(s["recovery_confirmed_for_one_window"]) for s in samples),
                         "median_recovery_blocks": median(recovery) if recovery else -1,
                         "p90_recovery_blocks": _percentile(recovery, 90) if recovery else -1,
                         "median_recovery_seconds": median(recovery_seconds) if recovery_seconds else -1,
                         "p90_recovery_seconds": _percentile(recovery_seconds, 90) if recovery_seconds else -1,
                         "median_post_drop_interval_seconds": median([
                             float(s["post_drop_mean_interval_seconds"]) for s in samples
+                        ]),
+                        "median_final_20_block_interval_seconds": median([
+                            float(s["final_20_block_mean_interval_seconds"]) for s in samples
                         ]),
                         "p90_post_drop_interval_seconds": _percentile([
                             int(s["post_drop_p90_interval_seconds"]) for s in samples
